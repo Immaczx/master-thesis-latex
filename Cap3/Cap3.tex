@@ -1,0 +1,159 @@
+\chapter{ Experimental setup}\label{ch:chapter_3}
+
+This chapter details the experimental framework used to implement and validate the proposed semantic segmentation pipeline. It begins by defining the custom metric for evaluating the accuracy-efficiency trade-off, followed by a description of the edge deployment hardware. Finally, it outlines the end-to-end methodological pipeline and the specific protocols for training and evaluation, ensuring a reproducible and rigorous assessment of the models under real-world constraints.
+
+The proposed methodological pipeline, illustrated in Figure~\ref{fig:flowchart}, directly aligns with the three specific research objectives. Specific Objective 1, the comparison of CNN architectures, is addressed by the "Model Training (FCN, U-Net, Res-U-Net)" stage, with results validated during the final "Evaluation (Benchmark \& Metrics)". Specific Objective 2, which focuses on mitigating data scarcity, is implemented through the "Preprocessing \& Augmentation" step and the "Transfer Learning" strategy applied during the training phase. Finally, Specific Objective 3, the implementation of an efficient edge model, encompasses the entire optimization and deployment backend of the workflow, corresponding directly to the "INT8 Quantization \& TFLite", "Deployment on Raspberry Pi", and subsequent performance benchmarking stages.
+
+A graphical overview of the complete methodology is shown in Figure~\ref{fig:flowchart}.
+
+\usetikzlibrary{shapes.geometric, arrows, positioning}
+
+% Define estilos de bloques
+\tikzstyle{startstop} = [rectangle, rounded corners, minimum width=3cm, minimum height=1cm,text centered, draw=black, fill=red!15]
+\tikzstyle{process}   = [rectangle, rounded corners=3pt,
+        draw, fill=blue!15, text centered,
+        minimum width=3cm, minimum height=1cm ] 
+\tikzstyle{arrow}     = [thick,->,>=stealth]
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=1.5cm]
+
+\node (start)      [startstop]               {Start};
+\node (acq)        [process, below of=start] {Data Acquisition};
+\node (prep)       [process, below of=acq]   {Preprocessing \& Augmentation};
+\node (train)      [process, below of=prep]  {Model Training (FCN, U-Net, Res-U-Net) \& (Transfer Learning)};
+\node (quant)      [process, below of=train] {\gls*{INT8} Quantization \& \gls*{TFLite}}; 
+\node (deploy)     [process, below of=quant] {Deployment on Raspberry Pi};
+\node (eval)       [process, below of=deploy] {Evaluation (Benchmark \& Metrics)};
+\node (stop)       [startstop, below of=eval] {End};
+
+% Flechas entre bloques
+\draw [arrow] (start)  -- (acq);
+\draw [arrow] (acq)    -- (prep);
+\draw [arrow] (prep)   -- (train);
+\draw [arrow] (train)  -- (quant);
+\draw [arrow] (quant)  -- (deploy);
+\draw [arrow] (deploy) -- (eval);
+\draw [arrow] (eval)   -- (stop);
+
+\end{tikzpicture}
+\caption{Flowchart of the proposed semantic segmentation pipeline from data acquisition to embedded evaluation.}
+\label{fig:flowchart}
+\end{figure}
+
+\section{Method comparison} \label{sec:experiments}
+
+This section details the comprehensive experimental framework used to evaluate and compare semantic segmentation architectures for monitoring seed germination. This comparative protocol was specifically designed to reflect real-world constraints, such as data-limited scenarios and edge \gls*{AI} deployment limitations. The baseline benchmark includes foundational encoder-decoder models: \textbf{U-Net}, \textbf{ResUNet}, and the \textbf{Fully Convolutional Network (FCN)}. These architectures were evaluated both when trained from scratch and when leveraging \textbf{Transfer Learning} (using pre-trained \textbf{MobileNetV2} and \textbf{VGG16} backbones) or experimental \gls*{CRFF} regularization. The overall workflow of the experimental framework is summarized in (Figure~\ref{fig:exp_framework}.
+
+Training was conducted using \texttt{tf.data.Dataset} pipelines for efficient streaming and shuffling. All models were trained for \textbf{60 epochs} with a \textbf{batch size of 32}, using the \textbf{Adam optimizer} \cite{kingma2015adam} initialized with a learning rate of $1\times10^{-4}$.
+
+Given the severe class imbalance in the dataset (where the background dominates $>95\%$ of pixels), a standard Cross-Entropy loss tends to bias optimization toward the majority class. To mitigate this, a custom \textbf{Dice-based loss function} was employed, following the strategy validated by \cite{aguirre2023deep} for data-constrained segmentation. By optimizing for regional overlap rather than pixel-wise accuracy, this loss forces the model to focus on the structural intersection of the minority seed classes.
+
+Performance was evaluated using standard metrics: Dice, Jaccard, sensitivity, specificity, precision, recall, and mAP@0.50.
+
+A deterministic random seed (\texttt{42}) ensured reproducibility across runs. Learning rate was adjusted via a custom scheduler, reducing to $1\times10^{-5}$ after epoch 30. No automated hyperparameter search (e.g., grid/random search or early stopping) was conducted; instead, settings were based on established best practices in semantic segmentation literature \cite{garcia2017review}.
+
+All experiments were executed using \texttt{tf.distribute.MirroredStrategy} to enable multi-GPU training across two NVIDIA V100 GPUs \cite{abadi2016tensorflow}.
+
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning}
+
+\tikzstyle{block} = [rectangle, rounded corners=3pt,
+        draw, fill=blue!15, text centered, minimum height=2em, minimum width=4cm]
+\tikzstyle{arrow} = [thick,->,>=stealth]
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=1.5cm]
+
+\node (dataaugment) [block] {Training Data (Data Augmentation)};
+\node (train) [block, below of=dataaugment] {Model Training};
+\node (validate) [block, right of=train, xshift=5cm] {Validation};
+\node (tuning) [block, below of=train] {Hyperparameter Tuning};
+\node (eval) [block, below of=tuning] {Evaluation};
+
+% Arrows
+
+\draw [arrow] (dataaugment) -- (train);
+\draw [arrow] (train) -- (tuning);
+\draw [arrow] (tuning) -- (eval);
+\draw [arrow] (train) -- (validate);
+\draw [arrow] (eval.south) |- ++(0,-0.5) -| (dataaugment.west);
+
+\end{tikzpicture}
+\caption{Experimental Framework for Semantic Segmentation}
+\label{fig:exp_framework} 
+\end{figure}
+
+\section{Composite Ranking Metric for Semantic Segmentation Comparison}
+
+To provide a holistic evaluation beyond individual performance metrics, a composite score was developed to quantify the trade-off between predictive accuracy and deployment efficiency. This metric, termed \texttt{rnk\_mean}, ranks each model based on its proximity to an ideal operating point (minimal size, perfect accuracy), thereby offering a unified measure for model selection under hardware constraints.
+
+Let \( \mathcal{M} \) be the set of all models evaluated. For any given model $m \in \mathcal{M}$, let $x_m$ be its size in MB and $y_{i,m}$ be its score for a performance metric $i$ (e.g., Dice, Jaccard). First, all performance vectors $\mathbf{v}_{m,i} = [x_m, y_{i,m}]$ are normalized to the $[0, 1]$ range using Min-Max scaling across all models to create a normalized vector $\mathbf{v}'_{m,i} = [x'_m, y'_{i,m}]$. The normalization formula for each component $j$ of the vector (where $j=1$ is size and $j=2$ is the accuracy metric) is:
+
+\begin{equation}
+    v'_{m,j} = \frac{v_{m,j} - \min_{k \in \mathcal{M}}(v_{k,j})}{\max_{k \in \mathcal{M}}(v_{k,j}) - \min_{k \in \mathcal{M}}(v_{k,j})}
+\end{equation}
+
+This maps all model sizes and accuracy scores to a unified $[0, 1]$ space. The ideal point in this normalized space is defined as $\mathbf{p}_{\text{ideal}} = [0, 1]$, representing zero scaled size (the minimum in the set) and perfect scaled accuracy (the maximum in the set). The Euclidean distance (L2 norm) from each model's normalized vector to this ideal point is then calculated:
+
+\begin{equation}
+    \text{dist}_{m,i} = \| \mathbf{v}'_{m,i} - \mathbf{p}_{\text{ideal}} \|_2 = \sqrt{ (x'_m - 0)^2 + (y'_{i,m} - 1)^2 }
+\end{equation}
+
+These distances were used to assign ranks across models for each metric $i$:
+
+\begin{equation}
+\text{rnk}_{m,i} = \text{rank}(\text{dist}_{m,i})
+\end{equation}
+
+Finally, the average rank across all $N$ evaluation metrics was computed for each model $m$:
+
+\begin{equation}
+\texttt{rnk\_mean}_{m} = \frac{1}{N} \sum_{i=1}^{N} \text{rnk}_{m,i}
+\end{equation}
+
+where \( N \) is the number of evaluation metrics considered (e.g., Dice, Jaccard, Sensitivity, Specificity, \gls*{mAP@50}, \gls*{mAP@50}–95). A lower \texttt{rnk\_mean} score indicates a better overall trade-off between model accuracy and deployment efficiency.
+
+\section{Edge Deployment Setup}
+The embedded evaluation was conducted on a Raspberry Pi 3 Model B+. This device was selected for its accessibility, affordability, and moderate compute capabilities, which reflect the realistic constraints of agricultural IoT systems. Its compatibility with TensorFlow Lite and extensive ecosystem support further solidified its choice for this study. The hardware specifications are detailed in Table~\ref{tab:pi_specs}.
+\begin{table}[h!]
+\centering
+\caption{Specifications of the Raspberry Pi 3 Model B+}
+\label{tab:pi_specs}
+\begin{tabular}{ll}
+\toprule
+Component & Specification \\
+\midrule
+CPU & 1.4GHz Cortex-A53 (4 cores) \\
+RAM & 1GB LPDDR2 SDRAM \\
+Storage & 32GB MicroSD Card \\
+Camera & Raspberry Pi Camera v2 (8MP) \\
+Operating System & Manjaro ARM \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Methodological Pipeline}
+
+The proposed methodology is structured as an end-to-end pipeline designed for the efficient deployment of semantic segmentation models on edge devices. As illustrated in Figure~\ref{fig:flowchart}, the pipeline consists of four primary stages: (1) data acquisition and augmentation, (2) model selection and training, (3) post-training quantization, and (4) embedded deployment and evaluation. This integrated approach is designed to systematically balance predictive accuracy with computational efficiency.
+
+\paragraph{Key Methodological Advantages}
+\begin{itemize}
+  \item \textbf{Data efficiency}: Combines transfer learning with conservative augmentations to improve generalization from small annotated datasets.
+  \item \textbf{Biological realism}: All augmentations preserve the morphological integrity of seeds and germination features.
+  \item \textbf{Edge readiness}: Fully quantized models using \gls*{INT8} post-training quantization maintain performance while reducing size and latency.
+  \item \textbf{Balanced Model Selection Framework:} The composite \texttt{rnk\_mean} metric provides systematic trade-off analysis between accuracy and hardware efficiency during model selection.
+\end{itemize}
+
+\paragraph{Four-Stage Deployment Pipeline}
+To operationalize the proposed methodology on embedded platforms, the following deployment pipeline was implemented:
+
+\begin{algorithmic}[1]
+\State \textbf{Backbone selection:} Adopt a segmentation model (e.g., U-Net) using pretrained encoders (e.g., MobileNetV2) or CRFF-based regularization when transfer learning is unavailable.
+\State \textbf{Data augmentation:} Apply conservative geometric and photometric transformations (e.g., rotations, exposure shifts) to enhance variability while preserving biological texture.
+\State \textbf{Model quantization:} Use TensorFlow Lite for full \gls*{INT8} quantization, compressing weights and activations to reduce size and latency.
+\State \textbf{Edge deployment:} Deploy on ARM-based embedded platforms (e.g., Raspberry Pi 3) using lightweight inference engines.
+\end{algorithmic}
+
+This integrated approach ensures a favorable trade-off between segmentation accuracy, computational efficiency, and real-time viability on resource-constrained devices, making it well-suited for automated, scalable monitoring of in vitro seed germination.

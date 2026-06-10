@@ -1,0 +1,27 @@
+\cleardoublepage
+\chapter*{Abstract}
+\markboth{Abstract}{}
+\addcontentsline{toc}{chapter}{Abstract}
+
+% inteligencia artificial en la segmentación semáctica de imágenes desafios y por que es interesante en imagen médica
+
+
+Seed germination is one of the most critical early stages in the plant life cycle, directly influencing crop establishment, productivity, and global food supply. Accurate and timely assessment of germination dynamics is therefore essential for breeding programs, seed quality control, and precision agriculture.
+
+However, current seed germination monitoring methods are manual, subjective, and poorly scalable—posing a critical bottleneck for accurate, high-throughput agricultural phenotyping. This hinders the early detection of morphological traits essential for crop yield prediction and food security. Embedded, automated solutions are needed to deliver reproducible, high-frequency automated assessments in controlled environments.
+
+Here, a deep learning-based approach for semantic segmentation of seed germination stages in Petri dish images is introduced. Our methodology employs U-Net-style architectures enhanced by a comprehensive transfer learning strategy using ImageNet-pretrained backbones—specifically MobileNetV2 and VGG16—where the encoder weights were frozen while training the decoders from scratch. This approach was further strengthened by on-the-fly geometric and photometric augmentations to address limited annotated data. To enable edge deployment, models underwent full Integer 8-bit (INT8) post-training quantization and were converted to TensorFlow Lite (TFLite) format for execution on low-power hardware. Our approach was evaluated on a dataset of 1,578 manually annotated images, augmented on-the-fly to 2,807 samples. Performance, measured using Dice coefficient, Jaccard index (IoU), sensitivity, specificity, precision, and mean average precision at 50\% (mAP@50), showed that the optimal model—U-Net with a MobileNetV2 backbone—achieved a Dice score of ≈0.84 in the challenging 3-class segmentation task. Model efficiency was assessed via Frames Per Second (FPS), latency, and binary size on a Raspberry Pi 3, where quantized models demonstrated a 3.5× size reduction and 26\% faster inference while maintaining competitive accuracy, validating the pipeline's feasibility for embedded agricultural monitoring.
+
+Also, transfer-learning-based models are used to outperform scratch-trained counterparts by up to +6.2\% in Dice and +10.7\% in \gls*{mAP@50}. The best U-Net variant achieved Dice~$\approx$~0.84, Jaccard~$\approx$~0.79, and \gls*{mAP@50}~$\approx$~0.87. After \gls*{INT8} quantization, \gls*{TFLite} models ran at 0.5\,\gls*{FPS} with sizes under 30\,MB---3.5$\times$ smaller and 26\% faster than float32 versions---validating periodic monitoring on embedded platforms.
+
+Our integrated pipeline effectively balances segmentation accuracy, generalization, and computational efficiency, surpassing baseline detection and segmentation methods. These findings demonstrate the promise of combining deep learning with edge computing for autonomous, periodic agricultural monitoring. Future work will target improved multi-class generalization, domain adaptation to open-field imagery, and closed-loop integration for continuous seed viability tracking.
+
+\textbf{\small Keywords:} Seed Germination,
+Semantic Segmentation,
+Deep Learning,
+Transfer Learning,
+Embedded Systems,
+Seeds,
+\gls*{TFLite} Quantization,
+Edge \gls*{AI},
+Computer Vision in Agriculture\\

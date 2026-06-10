@@ -1,0 +1,91 @@
+\input{Header}
+
+% Abbreviations
+\newacronym{AI}{AI}{Artificial Intelligence}
+\newacronym{ANNs}{ANNs}{Artificial Neural Networks}
+\newacronym{CNNs}{CNNs}{Convolutional Neural Networks}
+\newacronym{CRFF}{CRFF}{Conditional Random Fourier Features}
+\newacronym{EMFs}{EMFs}{Electromagnetic Fields}
+\newacronym{FPS}{FPS}{Frames Per Second}
+\newacronym{FP32}{FP32}{Floating-Point 32-bit}
+\newacronym{INT8}{INT8}{Integer 8-bit}
+\newacronym{IoU}{IoU}{Jaccard Index}
+\newacronym{k-NN}{k-NN}{k-nearest neighbors}
+\newacronym{mAP@50}{mAP@50}{Mean Average Precision at 50\%}
+\newacronym{ML}{ML}{Machine Learning}
+\newacronym{MST}{MST}{Magnetic Seed Treatment}
+\newacronym{RFF}{RFF}{Random Fourier Features}
+\newacronym{SPRG}{SPRG}{Signal Processing and Recognition Group}
+\newacronym{SVMs}{SVMs}{Support Vector Machines}
+\newacronym{TFLite}{TFLite}{TensorFlow Lite}
+
+\input{Notations/notations}
+
+\makeglossaries
+
+\begin{document}
+
+    \begingroup
+        \pagenumbering{roman}
+        
+        % \pagestyle{fancy}
+        % \pagestyle{plain}
+        
+        \include{Protocol/Titles}
+        \include{Protocol/Acknowledgements}
+        \include{Protocol/Abstract}
+        \include{Protocol/Resumen}
+        
+        % Contents
+        \cleardoublepage
+        \tableofcontents
+        \addcontentsline{toc}{chapter}{Contents}
+    
+        % List of figure
+        \cleardoublepage
+        \listoffigures
+        \addcontentsline{toc}{chapter}{List of figures}
+        
+        % List of tables
+        \cleardoublepage
+        \listoftables
+        \addcontentsline{toc}{chapter}{List of tables}
+
+
+        % SYMBOLS
+        % \printglossary[type=symbols, title=Notations]
+        % \glsresetall
+        % \cleardoublepage
+        
+        % Abbreviations
+        \printglossary[type=\acronymtype, title=Abbreviations]
+        \glsresetall
+        \cleardoublepage
+    \endgroup
+        
+        
+    % Capitules
+    \pagenumbering{arabic}
+    \input{Cap1/Cap1}
+    \input{Cap2/Cap2}
+    \input{Cap3/Cap3}
+    \input{Cap4/Cap4}
+    \input{Cap5/Cap5}
+        
+    
+    % Appendix
+    %\renewcommand*{\TheAlphaChapter}{\Alph{chapter}}
+    % \begin{appendices}
+    %     \input{Appendix/appendix3/learning_curves.tex}
+    %     \input{Appendix/appendix3/results_tables.tex}
+        
+    % \end{appendices}
+    
+    % Bibliography
+    \addcontentsline{toc}{chapter}{Bibliography}
+    \bibliographystyle{apalike}
+    %\bibliographystyle{ieeetr}
+    \bibliography{References}
+    
+
+\end{document}

@@ -1,0 +1,24 @@
+\cleardoublepage
+\chapter*{Resumen}
+\markboth{Resumen}{}
+\addcontentsline{toc}{chapter}{Resumen}
+
+
+La germinación de semillas es una de las etapas tempranas más críticas en el ciclo de vida de las plantas, influyendo directamente en el establecimiento de cultivos, la productividad y el suministro mundial de alimentos. Por lo tanto, la evaluación precisa y oportuna de la dinámica de germinación es esencial para programas de mejoramiento genético, control de calidad de semillas y agricultura de precisión.
+Sin embargo, los métodos actuales de monitoreo de germinación de semillas son manuales, subjetivos y poco escalables, lo que representa un cuello de botella crítico para el fenotipado agrícola preciso y de alto rendimiento. Esto dificulta la detección temprana de rasgos morfológicos esenciales para la predicción del rendimiento de cultivos y la seguridad alimentaria. Se necesitan soluciones automatizadas embebidas para ofrecer evaluaciones automatizadas reproducibles y de alta frecuencia en ambientes controlados.
+Aquí se introduce un enfoque basado en aprendizaje profundo para la segmentación semántica de etapas de germinación de semillas en imágenes de placas de Petri. Nuestra metodología emplea arquitecturas tipo U-Net mejoradas mediante una estrategia integral de aprendizaje por transferencia usando backbones pre-entrenados en ImageNet—específicamente MobileNetV2 y VGG16—donde los pesos del codificador fueron congelados mientras se entrenaban los decodificadores desde cero. Este enfoque se fortaleció aún más mediante aumentaciones geométricas y fotométricas en tiempo real para abordar la limitada cantidad de datos anotados. Para permitir el despliegue en dispositivos embebidos, los modelos fueron sometidos a cuantización completa post-entrenamiento de 8 bits enteros (INT8) y convertidos al formato TensorFlow Lite (TFLite) para ejecución en hardware de bajo consumo. Nuestro enfoque fue evaluado en un conjunto de datos de 1,578 imágenes anotadas manualmente, aumentadas en tiempo real a 2,807 muestras. El rendimiento, medido usando el coeficiente Dice, índice de Jaccard (IoU), sensibilidad, especificidad, precisión y precisión promedio media al 50\% (mAP@50), mostró que el modelo óptimo—U-Net con un backbone MobileNetV2—alcanzó una puntuación Dice de ≈0.84 en la desafiante tarea de segmentación de 3 clases. La eficiencia del modelo fue evaluada mediante Cuadros Por Segundo (FPS), latencia y tamaño binario en una Raspberry Pi 3, donde los modelos cuantizados demostraron una reducción de tamaño de 3.5× y una inferencia 26\% más rápida mientras mantenían precisión competitiva, validando la viabilidad del pipeline para monitoreo agrícola embebido.
+
+
+Además, se incluyen modelos basados en aprendizaje por transferencia superaron a sus homólogos entrenados desde cero en hasta un +6,2 \% en Dice y un +10,7 \% en \gls*{mAP@50}. La mejor variante de U-Net alcanzó un rendimiento aproximado de 0,84 en Dice, 0,79 en Jaccard y 0,87 en \gls*{mAP@50}. Tras la cuantificación de \gls*{INT8}, los modelos \gls*{TFLite} se ejecutaron a 0,5 \gls*{FPS} con tamaños inferiores a 30 MB (3,5 veces más pequeños y un 26 \% más rápidos que las versiones float32), lo que valida la viabilidad en monitoreo periódico en plataformas integradas.
+
+El flujo de trabajo integrado equilibra eficazmente la precisión de segmentación, la generalización y la eficiencia computacional, superando los métodos de detección y segmentación de referencia. Estos hallazgos demuestran la promesa de combinar el aprendizaje profundo con la computación de borde para la monitorización agrícola periódica y autónoma. Los trabajos futuros se centrarán en mejorar la generalización multiclase, la adaptación del dominio a imágenes de campo abierto y la integración de bucle cerrado para el seguimiento continuo de la viabilidad de las semillas.
+
+\textbf{\small Palabras clave:} Germinación de semillas,
+Segmentación semántica,
+Aprendizaje profundo,
+Aprendizaje por transferencia,
+Sistemas embebidos,
+Semillas,
+Cuantización TFLite,
+IA de borde,
+Visión artificial en la agricultura\\

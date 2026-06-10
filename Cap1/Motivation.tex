@@ -1,0 +1,50 @@
+\section{Motivation}
+
+Seed germination represents a critical biological process with direct implications for global food production. In 2023, approximately 2.4 billion people experienced moderate to severe food insecurity, while sub-Saharan Africa is projected to have over 650 million chronically undernourished individuals by 2030 \cite{fao2024sofi}. Within this context, optimizing germination efficiency becomes strategically important, as suboptimal germination rates below 70\% directly compromise crop establishment and yield potential \cite{finch-savage2016seed}. These challenges are particularly acute under climate change scenarios, where abiotic stressors may reduce germination efficiency by 15–25\% in vulnerable regions \cite{gonzalez2023tesis}. 
+
+In vitro germination (Fig.~\ref{fig:InVitro}) offers a significant advantage over traditional soil-based methods, as it provides a controlled environment for rigorous experimentation, enabling early detection of physiological anomalies and precise regulation of growth conditions~\cite{murashige1962revised,joosen2020}. This approach overcomes the limitations of manual observation, which is often slow, subjective, and prone to inconsistency—particularly under complex biological conditions such as occlusions or subtle morphological changes~\cite{torres2018,dasilva2016}. The controlled laboratory setting removes these confounding variables, establishing a standardized foundation for agricultural research and the development of novel high-throughput phenotyping technologies~\cite{joosen2020, hatzig2019}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{InVitro.jpg}
+    \caption{Conceptual comparison of natural soil-based germination (left) versus controlled in vitro germination systems using liquid, semi-solid, or layered artificial media (right)}
+    \label{fig:InVitro}
+\end{figure}
+
+As \gls*{MST} and other non-invasive methods gain traction~\cite{DeSousa2016Review,Pietruszewski2015}, there is a growing demand for reliable, automated and frequent evaluation of seed morphology. The MST process (Fig. \ref{fig:seedMST}) involves seed exposure to controlled magnetic fields (Stage 2) to enhance subsequent germination and growth (Stage 3).
+\gls*{EMFs}-based techniques such as MST can accelerate breeding cycles by up to 40\%~\cite{maffei2014, shah2024directional} and increase germination rates by 20–50\% while reducing agrochemical usage~\cite{Pietruszewski2015,DeSousa2016Review, shah2024directional}. For instance, in maize, a 50.0~mT treatment lasting just one minute reduced the mean germination time by 12.4\% and increased the germination rate by 17.4\%~\cite{garcia2019}. In sunflower, the optimal treatment improved final germination percentage from 63\% to 83\% and produced remarkable root growth, with root length increasing by nearly 75\%~\cite{iqbal2021}. Similarly, a dynamic magnetic field treatment in rice almost doubled root length~\cite{phirke2025}. These advances accelerate vigor emergence and lay the groundwork for faster and more abundant harvests~\cite{maffei2014, iqbal2021}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{seedMST.jpg}
+    \caption{Magnetic Seed Treatment (MST) process: seed exposure to magnetic fields enhances germination and plant growth}
+    \label{fig:seedMST}
+\end{figure}
+
+Nowadays, Artificial Intelligence (AI) and Machine Learning (ML) are transforming agriculture by shifting from traditional experience-based practices, to highly precise data-driven management systems~\cite{sharma2024, linaza2021}. These technologies leverage massive datasets from diverse sources—such as field sensors, drones, and satellite imagery—to optimize nearly every aspect of agricultural production~\cite{linaza2021, gohel2024}. Applications include yield prediction, soil health classification, and anomaly detection in crop performance, as well as early pest and disease detection~\cite{sharma2024, talaviya2020}. In the agri-food sector, AI and ML have also been integrated into breeding programs and food quality control workflows, accelerating the selection of high-performing varieties, reducing post-harvest losses, and improving traceability in supply chains~\cite{gohel2024, linaza2021}. By automating complex decision-making and enabling targeted interventions, these systems enhance productivity, sustainability, and resilience against climate variability~\cite{gohel2024, kumar2025}.
+
+In precision agriculture, AI and ML—especially when combined with computer vision—allow for automated, non-destructive, and high-throughput seed germination monitoring, increasing reproducibility and reducing human bias~\cite{elmasry2019, liu2022_vision}. Computer vision platforms using RGB, multispectral, or hyperspectral imaging can detect fine morphological traits beyond human perception, enabling accurate vigor assessment~\cite{liu2022_vision, zhang2025review}.
+
+In particular, the effectiveness of \textit{in vitro} germination depends on the precise calibration of multiple interdependent variables:
+
+\begin{table}[h]
+\centering
+\caption{Key variables and parameters for \textit{in vitro} germination.}
+\label{tab:variables}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Variable} & \textbf{Optimal Range} & \textbf{Physiological Impact} \\
+\midrule
+Temperature & 22--26$^\circ$C & Optimization of enzymatic kinetics~\cite{chapon2024} \\
+Photoperiod & 16h light / 8h dark & Activation of photoreceptors~\cite{waqas2024} \\
+Medium composition & Modified MS salts & Nutrient availability~\cite{reed2022} \\
+Growth regulators & 0.1--2.0 $\mu$M GA$_3$ & Dormancy breaking~\cite{zhang2015} \\
+Humidity & 70--80\% RH & Maintenance of water potential~\cite{reed2022} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Regarding this, in vitro germination approaches require AI-based systems to track key indicators—such as radicle length, emergence angle, and growth dynamics—throughout the germination process~\cite{wang2021}. Of note, this integration will not only facilitate laboratory-scale experimentation but also establish seamless connections with precision agriculture tools—such as variable-rate application systems—thereby enabling data-driven validation. Remarkably, MST protocols designed to support in vitro seed germination still lack AI-based tools capable of properly monitoring the germination process. As a result, they continue to rely on subjective and tedious manual measurements and visual assessments, which are inadequate for achieving efficiency and sustainability in large-scale farming~\cite{linaza2021}.
+
+In this context, the Signal Processing and Recognition Group at the Universidad Nacional de Colombia and the Environment and Public Health Research Group at the Universidad de Caldas have collaborated to develop AI-based technological alternatives for in vitro seed germination monitoring. Their joint efforts integrate MST with advanced computer vision systems to enable automatic monitoring of seed germination, thereby overcoming the limitations of manual methods, which are often slow, subjective, and error-prone. Building on this foundation, the present master’s research seeks to design and implement AI-based methods for the automatic segmentation of key seed structures—such as the radicle—from images, ultimately enhancing the objectivity, reproducibility, and scalability of MST-driven germination analysis.

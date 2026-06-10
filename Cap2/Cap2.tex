@@ -1,0 +1,778 @@
+\chapter{ Materials and Methods}
+\label{ch:chapter_2}
+
+This methodology for semantic segmentation of seed germination involved dataset processing (acquisition, annotation, normalization, and augmentation), optimization using specific loss functions and metrics, and transfer learning to mitigate data scarcity. The resulting models were quantized for deployment on edge devices.
+
+\section{Dataset: Acquisition, Annotation and Preprocessing}
+
+This research employs the \textbf{Seed Segmentation Dataset}, which originates from the agricultural research project ``Desarrollo de un prototipo automático para el análisis de la germinación in vitro mediante técnicas de visión por computador''. A proprietary dataset comprising \textbf{1,578 manually annotated RGB images} of tomato(\textit{Solanum lycopersicum} L.) seeds  undergoing \textit{in vitro} germination \textbf{was utilized}.
+The data set are in a Roboflow project
+\url{https://app.roboflow.com/gcpds-tm2ae/seed-edge/1}
+
+Images were acquired under strictly controlled laboratory conditions using a custom-built automated system. The acquisition hardware was composed of:
+\begin{itemize}
+    \item \textbf{Single-board computer:} Raspberry Pi 3B+ (quad-core ARM Cortex-A53 @ 1.4 GHz, 1 GB RAM).
+    \item \textbf{Camera module:} Raspberry Pi Camera v2.1 (Sony IMX219 sensor, 8 MP, 3280 × 2464 px native resolution).
+    \item \textbf{Lens:} Stock 3.04 mm, f/2.0 fixed-focus lens (≈ 62° horizontal FOV).
+    \item \textbf{Illumination:} 5 V white LED ring (CRI ≥ 90) mounted coaxially with the lens; intensity adjusted via PWM.
+    \item \textbf{Rail system:} A lightweight XY gantry driven by two NEMA-17 stepper motors, controlled by a pair of A4988 drivers connected to the Pi's GPIO.
+\end{itemize}
+
+This optical configuration was mounted inside one of six custom germination incubators (Universidad de Caldas). The simultaneous acquisition of multiple Petri dishes per frame was made possible through automated positioning, significantly improving imaging efficiency. A general diagram of this acquisition prototype is shown in Figure \ref{fig:diagram_prototype_germination}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{diagram_prototype_germination_ia.png}
+    \caption{Schematic of the germination monitoring incubator. The Raspberry Pi communicates with the system, while a Pi Camera v2, positioned perpendicular to the Petri dish, captures strictly top-down images of the seeds with zero tilt angle. An electromagnet and environmental controls (humidity, temperature, magnetic field) are integrated inside the incubator.}
+    \label{fig:diagram_prototype_germination}
+\end{figure}
+
+Seeds were placed on a translucent support strip inside standard 90 mm Petri dishes, which rested on a matte white background to minimize reflections. The coaxial LED illumination ensured diffuse, shadow-free lighting across the field of view. These controlled conditions were designed to maximize consistency; however, they still resulted in low visual contrast between seeds and background, especially during the early germination stages. All images were labeled and processed in their original form.
+
+Manual annotations were performed using the Roboflow platform \cite{roboflow}, generating semantic masks with three one-hot encoded classes, as illustrated in Figure \ref{fig:semantic_mask_three_classes_paper}:
+
+\begin{enumerate}
+    \item \textbf{Background:} Any pixel not corresponding to a seed instance.
+    \item \textbf{Germinated seeds:} Pixels belonging to seeds with visible radicle emergence (radicle length $\geq$ 1~mm), following established seed stress analysis protocols.
+    \item \textbf{Non-germinated seeds:} Seeds presenting no visible radicle or with a radicle length strictly lower than 1~mm.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{semantic_mask_three_classes_paper.png}
+    \caption{Example of semantic ground-truth masks used for the three-class annotation scheme. Background pixels are shown in black, non-germinated seeds in green, and germinated seeds in red.}
+    \label{fig:semantic_mask_three_classes_paper}
+\end{figure}
+
+The experimental data was acquired using a custom-built automated monitoring system. For each experimental session, 25 tomato seeds were placed in a standard Petri dish, with four dishes (replicates) monitored simultaneously within the incubator. The system captured high-resolution images automatically for a total monitoring window of up to 110 hours, with an imaging cadence set to every 4 hours. This frequency was increased to every 2 hours during peak germination periods to ensure critical morphological changes were recorded. All captured images were archived in JPEG format for subsequent analysis.
+
+The dataset exhibits a severe class imbalance, as illustrated in Figure \ref{fig:pixel_distribution}. The background class (Class\_0) dominates with 95.56\% of all pixels, while germinated seeds (Class\_1) represent only 0.84\% and non-germinated seeds (Class\_2) account for 3.59\% of the total pixel distribution. This extreme imbalance poses significant challenges for model training, as conventional loss functions tend to bias predictions toward the majority class, potentially overlooking the minority classes that are crucial for accurate seed segmentation.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{pixel_distribution_per_class.png}
+    \caption{Pixel distribution per class in the Seed Segmentation Dataset. The severe class imbalance is evident, with background pixels comprising 95.56\% of the dataset, while seed classes (germinated and non-germinated) represent only 4.43\% of the total pixels.}
+    \label{fig:pixel_distribution}
+\end{figure}
+
+This class imbalance, combined with the relatively small dataset size (1,578 images), poses a data scarcity challenge.
+
+%\textbf{necessitates the use of transfer learning strategies}. Pre-trained models on large-scale datasets like ImageNet provide robust feature representations that can be fine-tuned for the specific task of seed segmentation. Transfer learning not only helps mitigate the effects of limited training data but also provides better initial feature extractors that can distinguish subtle differences between seed classes, particularly important given the low visual contrast between seeds and background in early germination stages.
+
+The image processing pipeline included archival at the native resolution of $3280 \times 2464$ px (JPEG, quality 95). For model training, images were on-the-fly down-sampled to $512 \times 512$ pixels using bicubic interpolation \cite{keys1981cubic} and normalized to the $[0,1]$ range. To enhance generalization and mitigate overfitting, \textit{on-the-fly} data augmentation was applied exclusively to the training set. Visual examples of the original images and their augmented counterparts are shown in Figure \ref{fig:data_augmentation_examples}. The transformations included:
+
+\begin{itemize}
+    \item \textbf{Random rotations} $\alpha \in [-45^\circ, 45^\circ]$
+    \item \textbf{Zoom} with a scaling factor $s \in [0.8, 1.2]$
+    \item \textbf{Exposure shifts} up to $\pm14\%$
+    \item \textbf{Additive noise} affecting up to 1.7\% of pixels
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{mosaico_transformations_paper.png}
+    \caption{Examples of original images (left) and their corresponding augmented versions (right) generated during training, illustrating the effects of rotation, scaling, exposure variation, and additive noise.}
+    \label{fig:data_augmentation_examples}
+\end{figure}
+
+These standard augmentation techniques are widely recognized for improving model generalization and preventing overfitting, particularly in scenarios with limited data and class imbalance \cite{shorten2019survey}. The study utilized a proprietary dataset of \textbf{1,578 original manually annotated images}. This dataset was first partitioned into initial training (1,229 images; 78\%), validation (231 images; 15\%), and test (118 images; 7\%) sets. To mitigate data scarcity and improve generalization, data augmentation was applied exclusively to the initial training partition, effectively doubling its size to 2,458 samples. The validation and test partitions remained unaltered to ensure reproducible and unbiased evaluation. This process resulted in a final dataset of 2,807 total samples, with a final distribution of \textbf{training (88\%)}, \textbf{validation (8\%)}, and \textbf{test (4\%)}.
+
+In the context of this severely imbalanced dataset, this augmentation strategy served a critical dual purpose beyond simply increasing the sample count: it provided additional exposure to the minority seed classes. This was crucial for preventing the model from being overwhelmed by the dominant background class, effectively balancing the learning process by ensuring that seed-related features were seen in multiple variations and compensating for their natural scarcity.
+
+Final input–output pairs were represented as paired tensors. Each sample consists 
+of an RGB image $\mathbf{X}_i$ and its corresponding semantic label map $\mathbf{Y}_i$, 
+defining the dataset as:
+
+\[
+\mathcal{D} = \{(\mathbf{X}_i, \mathbf{Y}_i)\}_{i=1}^{n},
+\]
+
+with tensor shapes
+
+\[
+\mathbf{X} \in \mathbb{R}^{n \times 512 \times 512 \times 3}, \qquad
+\mathbf{Y} \in \mathbb{R}^{n \times 512 \times 512 \times C},
+\]
+
+where $n$ denotes the number of samples in the dataset, and $C$ the number of classes.
+
+\section{Deep Learning Fundamentals}
+
+\subsection{The Perceptron}
+The Perceptron, introduced by \cite{rosenblatt1958perceptron}, has been established as a linear binary classifier that constitutes the conceptual basis of modern neural networks.
+
+\paragraph{Model Formulation} 
+Given an input vector $\mathbf{x} \in \mathbb{R}^D$, the pre-activation value $a$ is computed as a linear combination of the inputs:
+\begin{equation}
+    a = \mathbf{w}^\top \mathbf{x} + b
+\end{equation}
+where $\mathbf{w}$ denotes the vector of weights and $b$ represents the scalar bias. The output is then obtained through the application of a non-linear Heaviside step function $H(\cdot)$:
+\begin{equation}
+    y = H(a) = \begin{cases} 1, & \text{if } a \geq 0 \\ 0, & \text{otherwise} \end{cases}
+\end{equation}
+
+The Perceptron is restricted to linearly separable patterns. Its inability to solve non-linear problems, such as the XOR function, was highlighted in early studies and motivated the development of more expressive architectures.
+
+\subsection{Multilayer Perceptrons (MLPs)}
+The Perceptron was extended into the Multilayer Perceptron (MLP), also known as Feedforward Neural Network (FFNN), where multiple layers of non-linear transformations are composed, enabling the modeling of complex, non-linear functions. An MLP is mathematically represented as the composition of $L$ layers:
+\begin{equation}
+    f(\mathbf{x};\boldsymbol{\theta}) = f_L(f_{L-1}(\cdots(f_1(\mathbf{x}))\cdots))
+\end{equation}
+
+\paragraph{Differentiable Layer Formulation} 
+For gradient-based training, the non-differentiable Heaviside function was replaced by differentiable activation functions $\phi(\cdot)$. The computation at each layer $\ell$ is defined as:
+\begin{equation}
+    \mathbf{z}_\ell = \phi_\ell (\mathbf{W}_\ell \mathbf{z}_{\ell-1} + \mathbf{b}_\ell)
+\end{equation}
+where $\mathbf{z}_{\ell-1}$ is the output of the previous layer, and $\mathbf{W}_\ell$, $\mathbf{b}_\ell$ are the weight matrix and bias vector for layer $\ell$. The term $\mathbf{a}_\ell = \mathbf{W}_\ell \mathbf{z}_{\ell-1} + \mathbf{b}_\ell$ is known as the pre-activation.
+
+\subsection{Convolutional Neural Networks (CNNs)}
+
+MLPs were shown to be inadequate for high-dimensional data such as images due to their parameter inefficiency and lack of spatial inductive biases. These limitations were overcome by Convolutional Neural Networks (CNNs), which rely on the principles of \textbf{local connectivity} and \textbf{weight sharing}.
+
+\paragraph{Formulation of Convolution} 
+In CNNs, the fully connected multiplication is replaced by the application of a small filter or \textbf{kernel} $\mathbf{K}$ over spatial locations of an input feature map $\mathbf{X}$. The two-dimensional convolution is formally defined as:
+\begin{equation}
+    [\mathbf{X} * \mathbf{K}](i, j) = \sum_{u} \sum_{v} \mathbf{K}_{u,v} \mathbf{X}_{i+u, j+v}
+\end{equation}
+This operation ensures translation equivariance and reduces the number of parameters by reusing the same kernel across the image.
+
+\paragraph{Pooling Layers} 
+Pooling layers are frequently incorporated in CNNs to reduce spatial dimensionality and provide a degree of local translation invariance. \textbf{Max pooling} is commonly applied, in which the maximum value within a local neighborhood is selected.
+
+\subsection{CNN Architectures for Semantic Segmentation}
+
+Although CNNs have achieved remarkable results in image classification, their original formulation has been found unsuitable for dense, pixel-level predictions. In conventional CNNs, the progressive downsampling and subsequent fully connected layers discard spatial correspondence, which is essential in semantic segmentation where each pixel must be labeled.
+
+The paradigm shifted with the introduction of Fully Convolutional Networks (FCNs), where fully connected layers were replaced by convolutional operations. This preserved spatial alignment between input and output, enabling end-to-end dense prediction.
+
+Nevertheless, FCNs were shown to produce coarse and blurry predictions due to repeated downsampling, particularly at object boundaries and for small structures. To address this, encoder–decoder architectures with skip connections and multi-scale context aggregation were developed, significantly improving precision. U-Net and ResUNet are notable representatives of this evolution.
+
+\subsubsection{Fully Convolutional Networks (FCN)}
+In the seminal work by Long, Shelhamer, and Darrell \cite{long2015fcn}, Fully 
+Convolutional Networks (FCNs) were introduced as the first end-to-end trainable 
+architectures for semantic segmentation. These networks replace fully connected 
+layers with convolutional layers, enabling dense pixel-wise predictions while 
+preserving spatial structure.
+To mitigate the loss of spatial resolution caused by pooling operations, skip 
+connections are introduced to fuse high-level semantic information with low-level 
+spatial features, improving localization accuracy.
+Formally, an FCN can be expressed as a composition of nonlinear transformations:
+\[
+f_{\text{FCN}}(\mathbf{X}) 
+= (\ \phi_L \circ \phi_{L-1} \circ \cdots \circ \phi_1 )(\mathbf{X}),
+\]
+where each function $\phi_\ell$ represents a convolution followed by a nonlinear 
+activation and optional pooling or upsampling operation. Skip connections are 
+modeled as additive or concatenation operators combining intermediate feature maps 
+to generate dense prediction maps.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{Cap2/Figures/fcn_architecture.pdf}
+    \caption{FCN Architecture.}
+    \label{fig:fcn_arch}
+\end{figure}
+
+\subsubsection{U-Net}
+The U-Net architecture, proposed by Ronneberger, Fischer, and Brox 
+\cite{ronneberger2015unet}, was originally designed for biomedical image 
+segmentation. Its symmetric encoder–decoder structure enables accurate 
+localization, even when trained with limited annotated data.
+The encoder progressively reduces spatial resolution while increasing the depth 
+of feature representations. The decoder restores spatial resolution through 
+upsampling operations, merging features from corresponding encoder layers via 
+skip connections.
+The model can be formally expressed as a composition of an encoder and a decoder:
+\[
+f_{\text{UNet}}(\mathbf{X}) 
+= \mathcal{D}\big(\mathcal{E}(\mathbf{X}), \mathcal{S}(\mathbf{X})\big),
+\]
+where the encoder is defined as:
+\[
+\mathcal{E} = e_K \circ e_{K-1} \circ \cdots \circ e_1,
+\]
+and the decoder as:
+\[
+\mathcal{D} = d_1 \circ d_2 \circ \cdots \circ d_K.
+\]
+The operator $\mathcal{S}(\cdot)$ represents the set of feature maps transferred 
+through skip connections and concatenated during the decoding process, thereby 
+preserving fine-grained spatial information.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{Cap2/Figures/unet_architecture.pdf}
+    \caption{U-Net Architecture.}
+    \label{fig:unet_arch}
+\end{figure}
+
+\subsubsection{Residual U-Net (ResUNet)}
+Building upon the U-Net architecture, Residual U-Net (ResUNet) was introduced 
+\cite{zhang2018resunet} to overcome optimization difficulties and vanishing 
+gradient issues in deeper variants. This architecture integrates residual 
+learning, allowing the network to model identity mappings and facilitating 
+stable gradient propagation.
+Each residual block is defined as a residual function of the form:
+\[
+r(\mathbf{z}) = \mathbf{z} + F(\mathbf{z}),
+\]
+where $F(\cdot)$ denotes a sequence of convolutional, normalization, and 
+nonlinear layers.
+The overall model can be expressed as:
+\[
+f_{\text{ResUNet}}(\mathbf{X}) 
+= \mathcal{D}_{\text{res}}
+\big(
+\mathcal{E}_{\text{res}}(\mathbf{X}), 
+\mathcal{S}_{\text{res}}(\mathbf{X})
+\big),
+\]
+where both $\mathcal{E}_{\text{res}}$ and $\mathcal{D}_{\text{res}}$ are 
+compositions of residual blocks, and $\mathcal{S}_{\text{res}}(\cdot)$ denotes 
+the residual skip connections that enhance feature reuse and gradient flow.
+This formulation enables deeper architectures while improving convergence 
+stability and segmentation accuracy.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{Cap2/Figures/resunet_architecture.pdf}
+    \caption{ResU-Net Architecture.}
+    \label{fig:resunet_arch}
+\end{figure}
+
+\section{Convolutional Form for RFF (CRFF)}
+
+Kernel methods represent a powerful class of non-parametric models capable of capturing complex, non-linear dependencies in data. They operate by implicitly mapping data into a high-dimensional Hilbert space where linear methods can be effectively applied \cite{bishop2006pattern}. However, their primary limitation is computational scalability; constructing the Gram matrix, which has a complexity of $\mathcal{O}(N^2)$, becomes prohibitive for large datasets \cite{bengio2017scaling} \cite{murphy2012machine}.
+
+In parallel, deep learning models, particularly Convolutional Neural Networks (CNNs), have demonstrated exceptional scalability and performance on large-scale data, largely due to their parametric nature and strong architectural priors. \gls*{RFF} emerge as a principled bridge between these two paradigms, offering a method to approximate the expressive power of kernel methods within a scalable, parametric framework suitable for gradient-based optimization \cite{Rahimi2009}. This section details the theoretical progression from kernel machines to the RFF approximation, laying the groundwork for the application of a convolutional variant to spatial data.
+
+The remarkable success of CNNs in computer vision is not merely due to their depth, but to their incorporation of strong \textbf{inductive biases} that are highly effective for processing natural images \cite{Goodfellow-et-al-2016}. An inductive bias refers to the set of assumptions a learning algorithm uses to generalize from finite training data to unseen examples. For spatial data, two of the most critical inductive biases are:
+
+\begin{itemize}
+    \item \textbf{Locality:} The assumption that nearby pixels are more strongly related than distant ones. CNNs implement this by using small kernels that process local neighborhoods, capturing local features like edges and textures efficiently.
+    \item \textbf{Translation Equivariance:} The property that if the input is shifted, the output of the convolution is shifted by the same amount. This allows the network to detect a feature (e.g., an eye) regardless of its position in the image, enabling massive parameter sharing and improving data efficiency \cite{bronstein2021geometric}.
+\end{itemize}
+
+Standard RFF, as defined in Equation \ref{equ:z_mapping}, operates on flattened vectors ($\mathbf{x} \in \mathbb{R}^D$). When an image is vectorized, its entire 2D spatial structure is discarded. Consequently, the RFF mapping loses these powerful inductive biases. It treats a pixel in the top-left corner and a pixel in the bottom-right corner as equally related, failing to exploit the principle of locality. This theoretical limitation makes standard RFF inherently inefficient for image data and motivates the adoption of a spatially-aware formulation.
+
+\begin{align}
+    z_{\boldsymbol{\omega}}(\mathbf{x}) &= \sqrt{2} \cos(\boldsymbol{\omega}^{\top}\mathbf{x} + b) \label{equ:z_mapping}
+\end{align}
+% \begin{equation}
+%     z_{\boldsymbol{\omega}}(\mathbf{x}) = \sqrt{2} \cos\left(\frac{\boldsymbol{\omega}}{\sigma}^{\top}\mathbf{x} + b\right) \label{equ:sigmaTrainable}
+% \end{equation}
+
+To address the limitations of standard \gls*{RFF} on spatial data, this work employs the \textbf{Convolutional Random Fourier Features gradient (CRFFg)} formulation proposed by \cite{aguirre2023deep}. This method integrates the powerful inductive biases of convolutions—locality and translation equivariance—directly into the kernel approximation. The objective of the CRFFg layer is to create a feature map that not only approximates a shift-invariant kernel but also preserves the essential spatial structure of the input. This principled fusion is motivated by the theoretical alignment between shift-invariant kernels and convolutional operators: both assume that the statistics of the underlying signal are stationary, meaning local patterns are consistent across the entire domain \cite{bronstein2021geometric}.
+
+Following \cite{aguirre2023deep}, this is achieved by applying the RFF mapping locally over the input feature map, analogous to a standard convolution. For an input feature map $\mathbf{F}_{l-1}$, the output $\mathbf{F}_l$ of the CRFFg layer is defined as:
+\begin{equation}
+    \mathbf{F}_l = z(\mathbf{F}_{l-1}) = \cos\left(\frac{\mathbf{W}_l \otimes \mathbf{F}_{l-1} + \mathbf{b}_l}{\sigma}\right).
+    \label{equ:CRFFg}
+\end{equation}
+Here, $\otimes$ denotes the convolution operation, and the parameters $\{\mathbf{W}_l, \mathbf{b}_l, \sigma\}$ (weights, bias, and a learnable scale parameter) are optimized via gradient descent. This formulation defines a layer that simultaneously inherits the generalization properties of kernel methods and the crucial inductive biases of CNNs, making it theoretically well-suited for vision tasks, especially under data scarcity. The contribution of this thesis is not the invention of this layer, but rather its systematic application and evaluation for the semantic segmentation of germinating seeds, a novel and challenging domain for this technique.
+
+\begin{figure}[H]
+    \centering % Center all the subfigures
+    
+    % --- Figure A ---
+    \begin{subfigure}[b]{0.9\textwidth} % Use a large width (e.g., 90%)
+        \centering
+        \includegraphics[width=\textwidth]{Cap2/Figures/fcn_rff_architecture.pdf}
+        \subcaption{FCN skip CRFF Architecture.}
+        \label{fig:fcncrff_arch}
+    \end{subfigure}
+    
+    \vspace{1em} % Add some vertical space between figures
+
+    % --- Figure B ---
+    \begin{subfigure}[b]{0.9\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Cap2/Figures/unet_rff_architecture.pdf}
+        \subcaption{UNet skip CRFF Architecture.}
+        \label{fig:unetcrff_arch}
+    \end{subfigure}
+    
+    \vspace{1em} % Add vertical space
+
+    % --- Figure C ---
+    \begin{subfigure}[b]{0.9\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Cap2/Figures/resunet_rff_architecture.pdf}
+        \subcaption{Res-UNet skip CRFF Architecture.}
+        \label{fig:resunetcrff_arch}
+    \end{subfigure}
+
+    % --- Main Caption ---
+    \caption{Comparison of the three implemented segmentation architectures: (a) FCN, (b) UNet, and (c) Res-UNet.}
+    \label{fig:all_architectures} % Main label for the entire group
+\end{figure}
+
+
+\section{Semantic Segmentation Loss Functions}
+
+\subsection{Cross-Entropy Loss}
+As a fundamental baseline for pixel-wise classification, the models were also trained using the standard \textbf{Binary Cross-Entropy (BCE)} loss function~\cite{goodfellow2016deep}. This loss measures the dissimilarity between the predicted probability distribution and the ground truth distribution. The loss is defined as:
+\begin{equation}
+    \mathcal{L}_{\text{BCE}}(P, T) = -\frac{1}{N} \sum_{i=1}^{N} \left[T_i \log(P_i) + (1 - T_i) \log(1 - P_i)\right]
+    \label{eq:bce_loss}
+\end{equation}
+where $P_i$ is the predicted probability for pixel $i$, $T_i$ is the corresponding ground truth label (0 or 1), and $N$ is the total number of pixels in the image. This formulation penalizes predictions that are confident but incorrect.
+
+\subsection{Focal Loss}
+To more effectively address the issue of extreme class imbalance, \textbf{Focal Loss}, introduced by~\cite{lin2017focal}, was also implemented. This loss function reshapes the standard cross-entropy loss to down-weight the contribution of well-classified examples, thereby focusing training on hard negatives. The loss is defined as:
+\begin{equation}
+    \mathcal{L}_{\text{Focal}}(p_t) = -\alpha_t (1 - p_t)^\gamma \log(p_t)
+    \label{eq:focal_loss}
+\end{equation}
+where $p_t$ is the model's estimated probability for the ground truth class, $\gamma \geq 0$ is the focusing parameter that adjusts the rate at which easy examples are down-weighted, and $\alpha_t$ is a weighting factor to balance class importance. When $\gamma = 0$, the Focal Loss becomes equivalent to the Cross-Entropy loss.
+
+\subsection{Dice-based loss function}
+
+To handle the class imbalance inherent in segmentation tasks and optimize for spatial overlap, the models were trained using a loss function based on the \textbf{Dice Similarity Coefficient (DSC)}, as proposed by \cite{milletari2016vnet}. The loss is defined as:
+
+\begin{equation}
+    \mathcal{L}_{\text{Dice}}(P, T) = 1 - \frac{2 |P \cap T| + \varepsilon}{|P| + |T| + \varepsilon}
+    \label{eq:dice_loss}
+\end{equation}
+
+where $P$ is the predicted segmentation map, $T$ is the ground truth map, $|\cdot|$ denotes the sum over all pixels, $\cap$ represents the element-wise product, and $\varepsilon$ is a small constant (e.g., $10^{-7}$) to ensure numerical stability. The specific implementation was adapted from the open-source code provided by \cite{aguirre2023deep}.
+
+\section{Evaluation Metrics for Model Performance}
+
+\subsection{Dice Coefficient}
+The Dice coefficient quantifies the degree of overlap between the predicted mask $P$ and the ground truth mask $T$, making it a widely used metric in segmentation tasks. Higher values indicate greater similarity between the two masks (Fig.~\ref{fig:diagram_jaccard_index}a).
+\[
+\mathrm{Dice}(P, T)
+\;=\;
+\frac{2\,\bigl|P \cap T\bigr| \;+\;\varepsilon}
+     {\bigl|P\bigr| + \bigl|T\bigr| \;+\;\varepsilon}
+\]
+where
+\[
+\bigl|P \cap T\bigr| = \sum_{i} P_i\,T_i, \quad
+\bigl|P\bigr| = \sum_{i} P_i, \quad
+\bigl|T\bigr| = \sum_{i} T_i,
+\]
+and $\varepsilon$ is a small smoothing factor (e.g., $10^{-7}$) used to avoid division by zero.
+
+\subsection{Jaccard Index a.k.a. IoU}
+The Jaccard Index, also referred to as Intersection over Union (IoU), measures the proportion of the overlapping area between $P$ and $T$ relative to their combined area (Fig.~\ref{fig:diagram_jaccard_index}b). While closely related to the Dice coefficient, IoU penalizes mismatches more heavily, making it particularly useful in applications requiring strict overlap.
+\[
+\mathrm{Jaccard}(P, T)
+\;=\;
+\frac{\bigl|P \cap T\bigr| + \varepsilon}
+     {\bigl|P \cup T\bigr| + \varepsilon}
+\;=\;
+\frac{\bigl|P \cap T\bigr| + \varepsilon}
+     {\bigl|P\bigr| + \bigl|T\bigr| - \bigl|P \cap T\bigr| + \varepsilon}.
+\]
+Here, $\varepsilon$ is again used as a smoothing factor.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{ven_diagram.jpg}
+    \caption{Visual representation of segmentation metrics using Venn diagrams. (a) Dice coefficient: measures twice the intersection over the sum of both sets ($2\times|A\cap B|/(|A|+|B|)$). (b) Jaccard Index (IoU): measures the intersection over the union ($|A\cap B|/|A\cup B|$). The green circle $A$ represents the ground truth, the red circle $B$ represents the prediction, and the overlapping region corresponds to correctly segmented pixels.}
+    \label{fig:diagram_jaccard_index}
+\end{figure}
+
+\subsection{Sensitivity (Recall / True Positive Rate)}
+
+Proportion of true positives with respect to the total actual positives.
+\[
+\mathrm{Sensitivity}(P, T)
+\;=\;
+\frac{\mathrm{TP}}
+     {\mathrm{TP} + \mathrm{FN} + \varepsilon}
+\quad\text{where}\quad
+\mathrm{TP} = |P \cap T|,\quad
+\mathrm{FN} = |T| - |P \cap T|.
+\]
+
+\subsection{Specificity (True Negative Rate)}
+
+Proportion of true negatives with respect to the total actual negatives.
+\[
+\mathrm{Specificity}(P, T)
+\;=\;
+\frac{\mathrm{TN}}
+     {\mathrm{TN} + \mathrm{FP} + \varepsilon}
+\quad\text{where}\quad
+\mathrm{TN} = \sum_i (1 - T_i)(1 - P_i),\quad
+\mathrm{FP} = \sum_i (1 - T_i)\,P_i.
+\]
+
+\subsection{Precision (Positive Predictive Value)}
+
+Proportion of true positives with respect to the total positive predictions.
+\[
+\mathrm{Precision}(P, T)
+\;=\;
+\frac{\mathrm{TP}}
+     {\mathrm{TP} + \mathrm{FP} + \varepsilon}.
+\]
+
+\subsection{Recall}
+
+Proportion of true positives with respect to the total actual positives. Coincides with \emph{Sensitivity} in binary segmentation.
+\[
+\mathrm{Recall}(P, T)
+\;=\;
+\frac{\mathrm{TP}}
+     {\mathrm{TP} + \mathrm{FN} + \varepsilon}
+\quad\text{where}\quad
+\mathrm{TP} = |P \cap T|,\quad
+\mathrm{FN} = |T| - |P \cap T|.
+\]
+
+\subsection{Mean Average Precision (mAP) over \gls*{IoU} thresholds}
+Averages the fraction of samples with \gls*{IoU} above each threshold $\{\tau_k\}_{k=1}^K$, and then averages over classes:
+\[
+\mathrm{mAP}(P, T)
+=
+\frac{1}{C}\sum_{c=1}^{C}
+\Biggl[
+  \frac{1}{K}\sum_{k=1}^{K}
+    \mathbf{1}\bigl(\mathrm{\gls*{IoU}}_c(P,T) > \tau_k\bigr)
+\Biggr],
+\]
+where $C$ is the number of classes and $\mathbf{1}(\cdot)$ is the indicator function.
+
+\section{Transfer Learning}
+
+While the widespread adoption of transfer learning is a modern phenomenon driven by deep learning, its conceptual roots extend back several decades. The core idea—that knowledge gained from one task can facilitate learning in a new, related task—is a fundamental principle of human cognition that early machine learning researchers sought to emulate under paradigms like "learning to learn" \cite{thrun1998learning}.
+
+A seminal moment in the formalization of the field was the survey by Pan and Yang, which provided a systematic taxonomy that is still influential today \cite{pan2009survey}. The true catalyst for the widespread adoption of transfer learning in computer vision was the advent of deep Convolutional Neural Networks (CNNs) trained on large-scale datasets like ImageNet. A groundbreaking empirical study by Yosinski et al. demonstrated that the hierarchical features learned by these networks were highly transferable \cite{yosinski2014transferable}. This insight gave rise to the now-dominant \textbf{pre-train and fine-tune} paradigm, which has become a cornerstone of modern AI \cite{zhuang2020comprehensive}.
+
+The core hypothesis of transfer learning is that features learned on a large, general dataset (e.g., ImageNet) are transferable to a more specific task. The strategy involves taking a model pre-trained on a source task, $f_{\theta^*}$, and adapting it to the target task, resulting in a fine-tuned model, $f_{\theta'}$. This is typically done by "freezing" the weights of early layers, which capture general features like edges and textures, and re-training only the final, more specialized layers on the new dataset:
+
+\[
+\underbrace{f_{\theta^*}}_{\text{pretrained}} \quad \longrightarrow \quad \underbrace{f_{\theta'}}_{\text{fine-tuned}}
+\]
+
+where:
+\begin{itemize}
+  \item $\theta^*$: represents the optimized weights from the source task $\mathcal{T}_\text{source}$.
+  \item \textbf{Freezing}: The weights of early layers were frozen to retain low-level, general-purpose features.
+  \item \textbf{Fine-tuning}: The weights of later layers (or the full model) were retrained on the target task $\mathcal{T}_\text{target}$.
+\end{itemize}
+
+This strategy improves convergence speed, reduces overall training time, and often leads to better model performance, especially when adapting to smaller, specialized datasets.
+
+In this context, transfer learning was employed to initialize the segmentation networks using weights pretrained on the large-scale ImageNet dataset \cite{deng2009imagenet}. By leveraging knowledge from this general computer vision task, the models could more effectively learn the specific features required for segmentation.
+
+The segmentation models were built upon encoder-decoder architectures with varying encoder backbones chosen for their distinct characteristics:
+\begin{itemize}
+  \item \textbf{MobileNetV2} \cite{sandler2018mobilenetv2}: A lightweight architecture, compatible with \texttt{TensorFlow Lite}, and optimized for efficient inference on mobile or edge devices.
+  \item \textbf{VGG16} \cite{simonyan2015vgg}: A deeper, more complex architecture known for its strong baseline accuracy, albeit at a higher computational cost.
+\end{itemize}
+
+This approach adopts the \textbf{Feature Extraction} paradigm, where the pretrained encoders are employed as frozen backbones, serving as the contracting path of the segmentation architectures. Various decoder variants, including U-Net, FCN-style, Residual U-Net, and a baseline simple decoder, are trained from scratch while leveraging multi-scale features extracted from the frozen encoders.
+
+Figure~\ref{fig:feature_extraction_strategy} illustrates this overall strategy: the backbone encoder extracts multi-scale feature representations, while alternative decoder structures reconstruct the final segmentation masks. By keeping the encoder weights frozen, the training process can focus entirely on learning the newly introduced decoder layers. This targeted approach significantly reduces the number of trainable parameters and helps prevent overfitting—a critical consideration given the limited dataset size typical in specialized applications like seed segmentation.
+
+This frozen-backbone transfer learning strategy delivers two key advantages. First, it maximizes \textbf{data efficiency} by leveraging general-purpose features learned from ImageNet's vast image collection. These pre-learned representations accelerate model convergence and improve generalization when working with small, specialized datasets such as seed images. Second, it ensures \textbf{deployment readiness} by maintaining fixed encoder parameters that guarantee consistent computational requirements. This stability allows lightweight decoders to be trained and seamlessly deployed on edge devices without the complexity and resource demands of retraining the entire model.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{Cap2/Figures/transfer_learning_architectures.pdf}
+    \caption{Visualization of the implemented Feature Extraction strategy.}
+    \label{fig:feature_extraction_strategy}
+\end{figure}
+
+%-------------------------------
+\section{Analysis of Libraries and Frameworks for Training and Deployment}
+\label{sec:libraries_frameworks}
+
+Selecting an appropriate software framework is a critical decision impacting the entire deep learning lifecycle, from prototyping to final deployment. While TensorFlow and PyTorch dominate the research and industrial landscape, comparative studies emphasize that their core philosophies dictate distinct advantages and limitations, particularly regarding their respective deployment ecosystems \cite{alawi2025pytorch_tensorflow_survey}.
+
+\subsection{Frameworks for Training}
+
+The primary frameworks differ fundamentally in their design philosophy and production capabilities, creating distinct trade-offs between development flexibility and deployment readiness.
+
+\textbf{TensorFlow represents the production-first approach.} Built around Keras \cite{chollet2015keras} as its high-level interface, TensorFlow 2.x balances ease of development with performance optimization. While it defaults to eager execution for intuitive Python-like coding, it leverages tools like \texttt{@tf.function} to convert code into optimized static graphs when performance matters \cite{tensorflow2015}.
+
+This production focus becomes evident in TensorFlow's mature ecosystem. Tools like \textbf{TensorBoard} provide comprehensive model visualization, while \textbf{TensorFlow Extended (TFX)} offers end-to-end machine learning pipelines that handle everything from data validation to deployment \cite{baylor2017tfx}. This integration creates a clear path from research prototype to production system. However, this production-oriented design comes with complexity—despite Keras's simplification efforts, TensorFlow's graph-based heritage can feel less intuitive to researchers accustomed to straightforward Python programming.
+
+\textbf{PyTorch takes the opposite approach, prioritizing research flexibility.} Its "define-by-run" philosophy uses dynamic computation graphs that execute immediately, working seamlessly with Python's native control structures and debugging tools \cite{paszke2019pytorch}. This Python-native design has made PyTorch the dominant choice in academic research, where rapid experimentation and complex, evolving architectures are common.
+
+Yet PyTorch's research-first design creates deployment challenges. While powerful tools exist—PyTorch Lightning for training workflows and TorchServe for model serving—they originate from different sources and lack the tight integration found in TensorFlow's ecosystem. Teams must manually assemble production pipelines, trading deployment convenience for research flexibility.
+
+This fundamental tension between research agility and production readiness shapes framework selection, with TensorFlow favoring structured deployment workflows and PyTorch enabling rapid research iteration.
+
+\subsection{Runtimes and Frameworks for Deployment}
+
+The computational demands and flexibility of training frameworks make them unsuitable for resource-constrained inference scenarios. Edge deployment requires specialized runtimes that prioritize low latency, minimal memory footprint, and efficient hardware utilization over development convenience.
+
+\textbf{TensorFlow Lite emerges as the most comprehensive mobile deployment solution.} Converting models to the compact \texttt{.tflite} format, it provides a mature pipeline that addresses the full spectrum of edge deployment challenges. Its quantization capabilities exemplify this completeness: Float16 quantization targets GPU acceleration, dynamic range quantization achieves 4x size reduction without calibration overhead, while full integer (INT8) quantization maximizes CPU and TPU performance at the cost of requiring calibration data \cite{jacob2018quantization}.
+
+Beyond optimization, TFLite excels in performance diagnostics. The \texttt{benchmark\_model} utility, when run with \texttt{--enable\_op\_profiling=true}, moves beyond black-box timing to provide granular, operation-level analysis. This granularity proves invaluable for identifying bottlenecks—particularly operations that unexpectedly fall back to CPU execution instead of leveraging dedicated accelerators. Combined with robust hardware delegation APIs for NNAPI (Android), GPU, and DSP acceleration, TFLite creates a complete optimization ecosystem.
+
+However, this comprehensiveness comes with constraints. TFLite supports only a subset of TensorFlow operations, potentially requiring model architecture modifications or custom operator implementations that complicate the deployment workflow.
+
+\textbf{PyTorch Mobile offers ecosystem consistency but limited capabilities.} By converting models to TorchScript—a static representation that runs independently of Python—it maintains familiar workflows for PyTorch-native teams. Yet this consistency masks significant limitations. Comparative analyses \cite{kang2022evaluation} reveal fewer quantization options, less mature hardware acceleration, and notably, the absence of comprehensive profiling tools equivalent to TFLite's diagnostic capabilities. Teams choosing PyTorch Mobile often sacrifice optimization depth for framework familiarity.
+
+\textbf{ONNX Runtime pursues a different strategy entirely: framework neutrality.} The Open Neural Network Exchange standard \cite{onnx2019framework} decouples training frameworks from deployment runtimes, allowing models trained in any framework to execute through optimized "Execution Providers" targeting specific hardware—TensorRT for NVIDIA GPUs, OpenVINO for Intel processors.
+
+This vendor-agnostic approach eliminates framework lock-in but introduces conversion fragility. Any training operation lacking ONNX specification support breaks the export process, potentially forcing architectural compromises during model design. ONNX thus trades deployment flexibility for training constraints.
+
+These three approaches reflect fundamentally different priorities: TFLite emphasizes comprehensive optimization within TensorFlow's ecosystem, PyTorch Mobile prioritizes consistency over capability, while ONNX Runtime seeks framework independence despite conversion complexity.
+
+% \begin{figure}[H]
+%     \centering
+%     \fbox{\parbox{0.9\textwidth}{
+%         \textbf{Figure Placeholder: Framework Workflow.}\\
+%         Flowchart showing: 
+%         (A) TensorFlow $\rightarrow$ SavedModel $\rightarrow$ TFLite Conversion (Quantization) $\rightarrow$ Deployment (Profile with benchmark\_model). 
+%         (B) PyTorch $\rightarrow$ TorchScript $\rightarrow$ PyTorch Mobile Runtime. 
+%         (C) Export of both frameworks to ONNX (IR) $\rightarrow$ ONNX Runtime (Execution Providers).
+%     }}
+%     \caption{Framework workflows comparing integrated ecosystems (A, B) vs. the interoperable IR approach (C).}
+%     \label{fig:framework_workflow}
+% \end{figure}
+
+\subsection{Framework Selection Justification}
+\label{subsec:framework_justification}
+
+Considering the explicit thesis objective of efficient deployment on ARM-based embedded systems (see Section \ref{sec:embedded_hardware}), TensorFlow Lite was selected as the mandatory deployment framework.
+
+This decision is based on the superior maturity of its embedded ecosystem. Specifically, TFLite provides a demonstrably more stable and granular pipeline for post-training dynamic range and calibration-based full-integer (INT8) quantization \cite{kang2022evaluation}, which are non-negotiable requirements for mitigating the performance bottlenecks of the target hardware.
+
+Furthermore, the selection was driven by the availability of essential diagnostic tools. The TFLite C++ \texttt{benchmark\_model} utility, particularly its operator profiling capability, provided the precise mechanism—used extensively in this thesis—to perform layer-by-layer validation, identify specific operator bottlenecks, and confirm the correct execution of hardware delegation. This analytical depth was deemed critical for the research and not readily available in competing runtimes.
+
+
+%-------------------------------
+
+\section{Analysis of Embedded Hardware Platforms}
+\label{sec:embedded_hardware}
+
+The successful deployment of deep learning models at the edge is critically dependent on the capabilities of the target hardware. Beyond algorithmic efficiency, limitations such as memory bandwidth, buffer size, and hardware acceleration dictate whether a given device can feasibly process high-dimensional data (e.g., $512 \times 512 \times 3$ RGB images). This section provides a comprehensive analysis of the platforms considered, ranging from low-power microcontrollers to GPU-accelerated embedded systems.
+
+\subsubsection{Raspberry Pi 3 Model B+}
+\begin{itemize}
+    \item \textbf{CPU:} Broadcom BCM2837B0, Quad-core 1.4 GHz ARM Cortex-A53 (64-bit).
+    \item \textbf{RAM:} 1 GB LPDDR2 SDRAM (shared with GPU).
+    \item \textbf{Accelerator (GPU):} Broadcom VideoCore IV.
+    \item \textbf{Operating System / Kernel:} Raspberry Pi OS (Debian-based), running a Linux kernel maintained by the Raspberry Pi Foundation \cite{raspberrypi_kernel}.
+    \item \textbf{Datasheet:} \href{https://datasheets.raspberrypi.com/rpi3/raspberry-pi-3-b-plus-product-brief.pdf}{Raspberry Pi 3B+ Product Brief}.
+    \item \textbf{Common Uses:} Education, prototyping, IoT, lightweight edge inference.
+    \item \textbf{Advantages:} Very low cost, broad community support, compatibility with TensorFlow Lite.
+    \item \textbf{Limitations:} Limited RAM (1 GB), weak GPU acceleration (XNNPACK delegate only), insufficient for real-time segmentation of large images.
+\end{itemize}
+
+\subsubsection{Raspberry Pi 4 Model B}
+\begin{itemize}
+    \item \textbf{CPU:} Broadcom BCM2711, Quad-core ARM Cortex-A72 @ 1.5–1.8 GHz.
+    \item \textbf{RAM:} 1–8 GB LPDDR4-3200 SDRAM.
+    \item \textbf{Accelerator (GPU):} Broadcom VideoCore VI; supports OpenGL ES 3.1 and Vulkan 1.2.
+    \item \textbf{Datasheet:} \href{https://www.raspberrypi.com/products/raspberry-pi-4-model-b/specifications/}{Raspberry Pi 4 Model B Specifications}.
+    \item \textbf{Common Uses:} Media centers, robotics, lightweight AI tasks.
+    \item \textbf{Advantages:} Stronger CPU and larger RAM options compared to Pi 3B+, compatibility with Vulkan, better suited for quantized models.
+    \item \textbf{Limitations:} Still lacks a dedicated NPU, inference relies on CPU/GPU software delegates, performance degrades for large-scale segmentation.
+\end{itemize}
+
+\subsubsection{NVIDIA Jetson Nano Developer Kit}
+\begin{itemize}
+    \item \textbf{CPU:} Quad-core ARM Cortex-A57 @ 1.43 GHz.
+    \item \textbf{RAM:} 4 GB 64-bit LPDDR4.
+    \item \textbf{Accelerator (GPU):} 128-core NVIDIA Maxwell GPU.
+    \item \textbf{Datasheet:} \href{https://cdn.sparkfun.com/assets/0/7/f/9/d/jetson-nano-devkit-datasheet-updates-us-v3.pdf}{Jetson Nano Developer Kit Datasheet}.
+    \item \textbf{Common Uses:} AI-powered robotics, video analytics, prototyping of vision-based applications.
+    \item \textbf{Advantages:} GPU acceleration with CUDA, cuDNN, TensorRT; capable of real-time inference for medium-size CNNs.
+    \item \textbf{Limitations:} Higher power consumption than Raspberry Pi, requires active cooling, costlier than SBCs without GPUs.
+\end{itemize}
+
+\subsubsection{NVIDIA Jetson Xavier NX}
+\begin{itemize}
+    \item \textbf{CPU:} 6-core NVIDIA Carmel ARMv8.2 64-bit CPU.
+    \item \textbf{RAM:} 8–16 GB LPDDR4x.
+    \item \textbf{Accelerator (GPU):} 384-core Volta GPU with 48 Tensor Cores.
+    \item \textbf{Other Accelerators:} Dual NVDLA units.
+    \item \textbf{Datasheet:} \href{https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-xavier-series/}{NVIDIA Jetson Xavier NX Specifications}.
+    \item \textbf{Common Uses:} Industrial robotics, autonomous vehicles, high-performance edge AI.
+    \item \textbf{Advantages:} Very high throughput (up to 21 TOPS), supports multiple complex models simultaneously, Tensor Core acceleration.
+    \item \textbf{Limitations:} Expensive, high power requirements, overkill for low-cost edge tasks.
+\end{itemize}
+
+\subsubsection{RP2040 MCU}
+\begin{itemize}
+    \item \textbf{CPU:} Dual-core ARM Cortex-M0+ @ 133 MHz.
+    \item \textbf{RAM:} 264 KB SRAM.
+    \item \textbf{Datasheet:} \href{https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf}{RP2040 Datasheet}.
+    \item \textbf{Common Uses:} Embedded control, low-power IoT, simple TinyML inference.
+    \item \textbf{Advantages:} Extremely low cost, ultra-low power consumption, widely available.
+    \item \textbf{Limitations:} Insufficient RAM for high-resolution input; limited to very small TinyML models.
+\end{itemize}
+
+\subsubsection{STM32H7 MCU (Discovery/EVAL)}
+\begin{itemize}
+    \item \textbf{CPU:} ARM Cortex-M7 @ 400 MHz.
+    \item \textbf{RAM:} Up to 1 MB SRAM.
+    \item \textbf{Datasheet:} \href{https://www.st.com/en/microcontrollers-microprocessors/stm32h7-series.html}{STM32H7 Series Datasheet}.
+    \item \textbf{Common Uses:} Industrial control, robotics, embedded systems with real-time constraints.
+    \item \textbf{Advantages:} Higher performance than most MCUs, supported by STM32Cube.AI for ML model conversion.
+    \item \textbf{Limitations:} Memory and compute still insufficient for large CNNs; requires heavy quantization and pruning.
+\end{itemize}
+
+\subsubsection{Kendryte K210}
+\begin{itemize}
+    \item \textbf{CPU:} Dual-core RISC-V @ 400 MHz.
+    \item \textbf{RAM:} 8 MB SRAM.
+    \item \textbf{Accelerator:} KPU (Kendryte Processing Unit) for CNN acceleration.
+    \item \textbf{Datasheet:} \href{https://cdn.hackaday.io/files/1654127076987008/kendryte_datasheet_20181011163248_en.pdf}{Kendryte K210 Datasheet}, \href{https://maixduino.sipeed.com/en/hardware/k210.html}{Kendryte K210 web}.
+    \item \textbf{Common Uses:} AI-enabled IoT devices, speech recognition, low-resolution image classification.
+    \item \textbf{Advantages:} Integrated CNN accelerator, inexpensive.
+    \item \textbf{Limitations:} Very limited support for large models; resolution and model size constraints due to memory limits.
+\end{itemize}
+
+\subsubsection{Coral Edge TPU (USB Accelerator)}
+\begin{itemize}
+    \item \textbf{Processing:} 4 TOPS INT8 inference throughput.
+    \item \textbf{Host:} Requires an external SBC (e.g., Raspberry Pi).
+    \item \textbf{Datasheet:} \href{https://coral.ai/products/accelerator/}{Coral USB Accelerator Specifications}.
+    \item \textbf{Common Uses:} Computer vision on IoT devices, prototyping low-latency ML applications.
+    \item \textbf{Advantages:} Extremely efficient INT8 performance, plug-and-play.
+    \item \textbf{Limitations:} Requires quantization, host dependency, adds cost.
+\end{itemize}
+
+The comparative specifications of the embedded platforms considered in this thesis are summarized in Table~\ref{tab:hardware_comparison}. As observed, general-purpose single-board computers such as the Raspberry Pi 3B+ and Raspberry Pi 4 Model B \cite{raspberrypi3_spec,raspberrypi4_spec} offer accessible entry points for experimentation, leveraging their VideoCore GPUs with limited acceleration capabilities through frameworks such as XNNPACK and Vulkan. In contrast, NVIDIA Jetson devices such as the Nano and the Xavier NX \cite{jetson_nano_specs,nvidia_xavier_specs} integrate CUDA-enabled GPUs and Tensor Cores, making them suitable for real-time inference workloads, though at a higher cost and power demand. Microcontroller-class devices, including the RP2040 and STM32H7 \cite{rp2040_datasheet,stm32h7_datasheet}, provide extremely low-power operation but are constrained by their limited SRAM, which restricts them to small-scale neural networks optimized with frameworks like MCUNet \cite{lin2020mcunet}. Dedicated AI accelerators such as the Kendryte K210 and Coral Edge TPU \cite{k210_datasheet,coral_datasheet} occupy a middle ground: while they require host integration, their specialized NPUs and CNN accelerators offer significant efficiency gains for edge AI inference. This comparative analysis highlights the trade-off between accessibility, computational performance, and resource constraints that guided the hardware choices adopted in this thesis. 
+
+\begin{table}[H]
+  \centering
+  \caption{Comparison of embedded platforms for deep learning inference.}
+  \label{tab:hardware_comparison}
+  \begin{tabular}{@{}p{3cm} p{3cm} p{4cm} p{3cm}@{}}
+    \toprule
+    \textbf{Platform} & \textbf{CPU} & \textbf{Accelerator / GPU / NPU} & \textbf{RAM} \\
+    \midrule
+    Raspberry Pi 3B+ & 4-core Cortex-A53 @ 1.4GHz & VideoCore IV GPU (XNNPACK) & 1 GB LPDDR2 \\
+    \hline
+    Raspberry Pi 4 Model B & 4-core Cortex-A72 @ 1.5–1.8GHz & VideoCore VI GPU (Vulkan / OpenGL ES 3.1) & 1–8 GB LPDDR4-3200 \\
+    \hline
+    NVIDIA Jetson Nano & 4-core Cortex-A57 @ 1.43GHz & 128-core Maxwell GPU & 4 GB LPDDR4 \\
+    \hline
+    NVIDIA Jetson Xavier NX & 6-core Carmel ARMv8.2 & 384-core Volta GPU (48 Tensor Cores) & 8–16 GB LPDDR4x \\
+    \hline
+    RP2040 MCU & Dual-core Cortex-M0+ @ 133MHz & None & 264 KB SRAM \\
+    \hline
+    STM32H7 MCU (Discovery/EVAL) & ARM Cortex-M7 @ 400 MHz & None & up to 1 MB SRAM \\
+    \hline
+    Kendryte K210 & Dual-core RISC-V @ 400MHz & KPU (CNN accelerator) & 8 MB SRAM \\
+    \hline
+    Coral Edge TPU & N/A (USB) & 4 TOPS Edge TPU & Host-dependent \\
+    \hline
+    Adafruit Feather RP2040 & Cortex-M0+ @ 133 MHz & None & 264 KB SRAM \\
+    \hline
+    K210 AI Accelerator HAT & Dual-core RISC-V @ 400MHz & KPU & 8 MB SRAM \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+After evaluating the specifications, costs, and deployment constraints, the following decision was made:
+
+\begin{enumerate}
+    \item \textbf{Raspberry Pi 3B+ (Baseline):} Chosen as the primary experimental platform. Low cost, local availability, and sufficient performance for quantized models make it the most practical option.
+    \item \textbf{Raspberry Pi 4 Model B:} Considered as the most balanced platform if budget permits. Its improved CPU and larger RAM make it more capable than Pi 3B+ while remaining affordable.
+\end{enumerate}
+
+Mid-range accelerators such as the \textbf{NVIDIA Jetson Nano} were considered but excluded from the final implementation due to cost and power requirements that outweighed project needs. The \textbf{Jetson Xavier NX}, while powerful, was excluded for the same reason. Microcontrollers and external NPUs were studied but not adopted due to memory limitations or additional cost. Their consideration, however, highlights the relevance of co-design approaches for future TinyML deployments \cite{lin2020mcunet}.
+
+\section{Model Quantization and \gls*{TFLite} Conversion for Edge Deployment}
+
+Deploying deep learning models on resource-constrained edge devices imposes severe limitations on memory, power, and computational capacity. \textbf{Quantization} is an optimization technique that addresses this by converting a model's parameters and activations from high-precision floating-point numbers \gls*{FP32} to low-precision integers, typically \gls*{INT8}. 
+
+The conversion relies on an affine mapping that projects a float range $[\alpha, \beta]$ to an integer range $[0, 2^B-1]$. The mapping is defined by a scale factor $S$ and a zero-point $Z$:
+\begin{equation}
+r = S(q - Z)
+\end{equation}
+where $r$ is the real \gls*{FP32} value and $q$ is the quantized \gls*{INT8} value. This allows expensive operations to be performed using much faster and more energy-efficient integer arithmetic.
+
+To enable edge deployment, models were converted to TensorFlow Lite and quantized to 8-bit integers. The post-training quantization process, illustrated in Figure~\ref{fig:quant_process}, includes:
+
+\begin{enumerate}
+  \item \textbf{Estimation of value range}: Determine $T_{\min}$ and $T_{\max}$ from a calibration set
+  \item \textbf{Parameter calculation}: Compute scale $s = \frac{T_{\max} - T_{\min}}{255}$ and zero point $z = \mathrm{round}\left(0 - \frac{T_{\min}}{s}\right)$
+  \item \textbf{Quantization}: Apply the formula:
+  \[
+  t_q = \mathrm{clip}\left( \mathrm{round}(t / s) + z,\; 0,\; 255 \right)
+  \]
+  \item \textbf{Storage and inference}: Configure \gls*{INT8} using:
+  \begin{itemize}
+    \item \texttt{optimizations = [Optimize.DEFAULT]}
+    \item \texttt{inference\_input\_type = uint8}
+  \end{itemize}
+\end{enumerate}
+
+\usetikzlibrary{chains, arrows.meta, positioning}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=3mm,
+    start chain=going right,
+    block/.style={
+        rectangle, 
+        rounded corners=3pt,
+        draw, 
+        fill=blue!15,
+        text centered,
+        text width=6.5em, 
+        minimum height=4em, 
+        align=center,
+        on chain,
+        font=\footnotesize
+    },
+    arrow/.style={thick, -Stealth}
+]
+% Horizontal chain nodes
+\node [block] (fp32) {\gls*{FP32} Model \\ (32-bit float)};
+\node [block] (calib) {Calibration \\ Representative Dataset};
+\node [block] (params) {Parameter Calculation: \\ $s = \frac{T_{\max} - T_{\min}}{255}$ \\ $z = \mathrm{round}\left(0 - \frac{T_{\min}}{s}\right)$};
+\node [block] (formula) {\gls*{INT8} Conversion: \\ Quantization};
+\node [block] (tflite) {\gls*{TFLite} Model \\ (8-bit uint)};
+
+% Arrows between blocks
+\draw [arrow] (fp32) -- (calib);
+\draw [arrow] (calib) -- (params);
+\draw [arrow] (params) -- (formula);
+\draw [arrow] (formula) -- (tflite);
+\end{tikzpicture}
+\caption{Quantization process of models.}
+\label{fig:quant_process}
+\end{figure}
+
+Quantized models were evaluated on a Raspberry Pi 3, reporting latency, \gls*{FPS}, and model size to assess the trade-offs between computational efficiency and model performance.
+
+\section{Edge Performance Evaluation Metrics}
+
+The goal of quantization is to create a model that is significantly more efficient while suffering a minimal loss in predictive accuracy. To quantify this trade-off, a separate suite of performance metrics was defined to measure the computational and memory footprint on the target edge device. The evaluation protocol was implemented in Python using the TensorFlow Lite interpreter, and all metrics were captured programmatically to ensure precision.
+
+\subsection{Latency (Inference Time)}
+
+Latency measures the wall-clock duration required to execute a single forward pass of the model. To obtain a stable and realistic measurement, the protocol first performs a single "warm-up" inference run, which is discarded. This warmup allows the system to cache the model and account for any initial setup overhead.
+
+Following the warmup, the latency is recorded over $N=10$ subsequent inference runs. The final reported latency is the arithmetic mean of these $N$ measurements, converted to milliseconds (ms):
+\begin{equation}
+    \text{Latency (avg)} = \left( \frac{1}{N} \sum_{i=1}^{N} (T_{\text{end}, i} - T_{\text{start}, i}) \right) \times 1000
+\end{equation}
+where $N=10$, $T_{\text{start}, i}$ is the timestamp before the $i$-th inference, and $T_{\text{end}, i}$ is the timestamp immediately after.
+
+\subsection{Throughput (Frames Per Second - FPS)}
+
+Throughput measures the system's sustainable processing capacity, defined as the average number of inferences (frames) it can process per second.
+
+Rather than calculating the reciprocal of the average latency, our protocol defines throughput more robustly as the total number of evaluated frames divided by the total cumulative time taken for those frames. This method provides a more accurate measure of aggregate throughput:
+\begin{equation}
+    \text{FPS} = \frac{N}{\sum_{i=1}^{N} (\text{Latency}_{\text{(seconds)}, i})} = \frac{N \times 1000}{\sum_{i=1}^{N} (\text{Latency}_{\text{(ms)}, i})}
+\end{equation}
+where $N=10$ (the number of benchmark runs after warmup).
+
+\subsection{Model Size (Storage Footprint)}
+
+Model size refers to the precise storage space the converted `.tflite` model file occupies on disk, measured in megabytes (MB).
+
+This metric is a primary constraint for embedded hardware with limited flash memory. An effective \gls*{INT8} quantization should theoretically reduce the \gls*{FP32} model size by a factor of 4. This metric was measured programmatically using \texttt{os.path.getsize()}.
+
+\subsection{RAM Usage (Peak Operational Memory)}
+
+This metric measures the peak operational memory consumed by the Python process during the benchmark. This is distinct from model storage size, as it includes the model weights, runtime overhead, and intermediate activation maps held in memory during inference.
+
+Peak operational memory was measured by querying the \textbf{Peak Resident Set Size (RSS)} of the current process using the \texttt{psutil} library. The RSS was sampled after each of the $N$ inference runs (post-warmup), and the maximum value observed during the entire loop was recorded as the peak RAM usage, reported in Megabytes (MB).
+
+This metric is a critical feasibility constraint, as the Raspberry Pi 3 must share its 1GB of RAM between the operating system, camera processes, and the model itself. A model with an excessive peak RSS could cause system instability or failure.

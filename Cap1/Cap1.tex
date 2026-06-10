@@ -1,0 +1,238 @@
+\chapter{ Introduction}\label{ch:introduction}
+
+%======================================================================
+
+\input{Cap1/Motivation}
+
+\section{Problem Statement}\label{sec:problem} 
+
+The automated monitoring of \textit{in vitro} seed germination, particularly under \gls*{MST}, is essential for improving crop performance and securing food production amid increasing climate variability. \textit{In vitro} MST studies have shown potential in modulating germination dynamics~\cite{DeSousa2016Magnetic, Pietruszewski2015}, yet current monitoring protocols remain predominantly manual, with limited automation, resolution, and reproducibility. These limitations restrict high-throughput experimentation and hinder the accurate quantification of early-stage morphological responses to abiotic stimuli.
+
+Despite advances in image-based phenotyping \cite{luo2024semseg,zhao2022automated}, there is still a considerable gap in developing robust, efficient, and deployable computer vision systems capable of fine-grained segmentation of germination stages in data-constrained, low-resource scenarios. Addressing this gap requires overcoming three interconnected challenges from AI and ML perspectives:
+
+
+\subsection{Scarcity of Annotated Datasets}
+%lack of datasets
+
+Deep learning segmentation models require large, diverse, and high-quality datasets to achieve robust performance \cite{shorten2019survey}. However, in biological and medical imaging domains, annotation is a significant bottleneck: it is a slow, costly, and expert-dependent process \cite{litjens2017survey, irvin2019chexpert, budd2021survey}. This scarcity of labeled data limits the diversity of training samples, making it difficult for models to learn generalizable representations and increasing the risk of overfitting \cite{shorten2019survey, chlap2021deepmed}. While data augmentation can artificially increase sample variety, it often distorts biologically relevant structures or introduces unrealistic artifacts, which can impair model performance \cite{chlap2021augmentation, shorten2019survey, li2025generative}.
+
+In the context of seed germination assays, dataset limitations are particularly restrictive. Experiments are often conducted in small batches, producing highly domain-specific images \cite{joosen2010germinator}. Annotation must preserve biological meaning—for example, distinguishing the seed coat from the radicle at its initial emergence—which increases the complexity and cost of labeling \cite{bewley2013seeds}. Existing automated tools, such as Germinator or PhenoSeeder, provide basic counts or time estimates but lack the capacity to generate the pixel-level segmentation masks required to train modern models for new experimental setups, leaving researchers with a persistent data bottleneck \cite{joosen2010germinator, jahnke2016phenoseeder, morales2020high}.
+
+
+\subsection{Lack of Generalization and Overfitting in Pattern Recognition}
+
+%overfitting
+Besides, AI models that rely on predefined rules or object detection architectures often struggle to generalize to new imaging conditions \cite{esteva2021deep, kamann2020benchmarking}. Detection methods, by relying on bounding box approximations and spatial downsampling, lose fine morphological details, which is especially problematic for small objects \cite{chen2018encoder}. This leads to models that, while performing well on the training data, fail when faced with variations in lighting, background textures, or unseen object shapes—a clear symptom of overfitting \cite{chlap2021deepmed, baker2023advanced}. Assumptions of fixed geometries further limit their ability to adapt to irregularly shaped or dynamic objects \cite{redmon2016you}.
+
+These limitations are exacerbated in the segmentation of seeds during early germination. Subtle morphological cues, such as testa rupture or radicle emergence, may span only a few dozen pixels and exhibit unpredictable shapes \cite{bewley2013seeds, finch2006seed, van2023deep}. A model trained on a limited set of conditions can overfit to specific germination patterns, lighting setups, or seed varieties, losing accuracy when applied to other batches or species \cite{kamann2020benchmarking, shorten2019survey}. In experiments where detecting minimal intra-seed changes is critical, poor generalization invalidates the measurement of biologically significant events, making robust and precise per-pixel segmentation indispensable \cite{joosen2010germinator}.
+
+
+\subsection{Deployment Constraints}
+
+Besides, AI-based segmentation networks, such as U-Net or DeepLabV3+, achieve high accuracy at the cost of considerable computational resources, including GPUs and large memory bandwidth \cite{chen2018encoder, mehta2019espnetv2}. These requirements are incompatible with edge devices like Raspberry Pi or NVIDIA Jetson Nano, which are frequently used in field or remote laboratory settings \cite{sandler2018mobilenetv2, gholami2022survey}. Post-training optimization techniques, such as quantization or network pruning, can reduce model size and latency but often cause significant accuracy degradation if the architecture was not designed to be quantization-aware \cite{jacob2018quantization, krishnamoorthi2018quantizing}.
+
+For seed segmentation in monitoring experiments, processing must occur locally on edge devices. This is because experiments often run for extended periods in environments like growth chambers or remote fields where stable, high-bandwidth internet connectivity for cloud processing is not guaranteed \cite{gholami2022survey, rguibi2022deep}. An on-device, or edge processing, approach ensures the system can operate autonomously and avoids the prohibitive costs and latency associated with continuous data streaming \cite{kwon2024hard, gholami2022survey}. This requirement for on-device execution imposes a strict budget on a model's computational complexity, size, and memory footprint, creating a "trilemma" between accuracy, inference speed, and deployability \cite{gholami2022survey}. Therefore, a practical solution demands the design of lightweight architectures that are inherently optimized for both the biological constraints of the task and the computational limitations of edge hardware \cite{han2020ghostnet, gholami2022survey}.
+
+
+
+\subsubsection{Research Question}  
+
+Considering the challenges previously outlined for AI-based monitoring of in vitro seed germination enhanced through MST, the following research question emerges:
+
+How can a deep learning–based approach for semantic segmentation of seed images be designed to accurately capture the subtle morphological traits of early-stage germination, while addressing the challenges of limited annotated datasets, overfitting in pattern recognition, and the computational constraints of embedded hardware platforms?
+
+\section{State of the Art}
+
+\subsection{Automated Seed Germination Analysis}
+
+Automated seed germination analysis has evolved from early rule-based and handcrafted feature extraction techniques \cite{Hoffmaster2005,seedgerm2020system} to traditional machine learning systems using shape, color, and texture descriptors \cite{ducournau2004sst,Li2021}. More recently, deep learning–based vision architectures have shown superior generalizability and performance in biological image analysis \cite{kamilaris2018deep,Minaee2021}, enabling semantic segmentation of plant structures at multiple scales \cite{luo2024semseg}. However, these approaches differ in terms of morphological resolution, dataset requirements, and suitability for embedded deployment. While CNN-based methods improve accuracy, they often introduce trade-offs in model size and inference speed, limiting their application in low-power environments typical of \textit{in vitro} phenotyping setups \cite{rosas2021fassd,han2022ghostnet,tan2021efficientnetlite}.
+
+Early rule-based systems dominated the first generation of seed germination tools. These platforms relied on thresholding algorithms and handcrafted descriptors to measure seed traits such as area, perimeter, and roundness \cite{Demilly2014, ducournau2004sst}. For instance, platforms like SVIS standardized image acquisition using flatbed scanners, while tools like DiSCount achieved significant speedups in detecting small seeds, albeit with species-specific tuning \cite{Masteling2020}. However, their dependence on controlled lighting and rigid algorithms limits robustness and scalability.
+
+Classical machine learning approaches sought to improve accuracy using supervised models like k-nearest neighbors \gls*{k-NN}, support vector machines \gls*{SVMs}, and artificial neural networks \gls*{ANNs}~\cite{murphy2022probabilistic}. These systems use engineered features such as color histograms, texture descriptors, or geometric measurements to classify seeds or germination stages \cite{rozman2015assessment}. Although effective in constrained domains—for example, achieving AUC $>$ 0.89 in Miscanthus classification \cite{AwtyCarroll2018}—their performance degrades when facing new species, lighting conditions, or unbalanced data. Moreover, they require labor-intensive feature extraction pipelines and lack end-to-end trainability.
+
+Integrated phenotyping platforms such as GERMINATOR \cite{joosen2010germinator}, phenoSeeder \cite{jahnke2016phenoseeder}, and MultiSense \cite{keipp2017multisense} offer high-throughput analysis through custom hardware and software interfaces. While these systems enhance reproducibility and allow controlled experimentation, they are limited in morphological resolution and often tied to specific tasks or species. For example, GERMINATOR computes germination percentages but lacks instance-level segmentation, whereas MultiSense supports multi-modal input but does not capture detailed morphological cues like radicle curvature.
+
+Further, the emergence of deep learning marked a paradigm shift by enabling automatic feature learning directly from raw images. Object detection models such as Faster R-CNN \cite{genze2020roots} and YOLO variants (e.g., CSGD–YOLO, YOLOv8-Seg) have demonstrated high performance in seed localization, detection, and segmentation. These architectures achieve mAP scores above 90\% and support cross-species generalization \cite{sun2025csgd, yu2025vt_yolov8_seg}. Recent advances include small-object–optimized variants such as SOD–YOLOv8 and D–YOLOv8, which introduce attention mechanisms or deformable convolutions to improve recall on fine-scale traits \cite{chen2024sod_yolov8, wang2024dyolov8}. Despite their advantages, these detection models face critical limitations. First, standard detection pipelines struggle with \textbf{small object resolution}; seeds smaller than 20$\times$20 pixels often vanish after convolutional downsampling, leading to performance drops unless architectural modifications (e.g., P2 layers) are introduced—at the cost of increased latency and complexity \cite{li2024survey_sod}. Second, while detection models output bounding boxes or class labels, they do not capture the fine boundaries or internal structures required to analyze germination traits such as radicle emergence. In addition, \textbf{deployment constraints} on edge devices remain a major barrier; enhanced models like SOD–YOLOv8 or D-YOLOv8 introduce additional computational complexity due to custom operators than standard YOLOv8 and often depend on custom operators incompatible with lightweight inference engines such as TensorFlow Lite \cite{chen2024sod_yolov8}.
+
+Semantic segmentation-based methods, by contrast, provides pixel-level resolution that is essential for fine-grained germination analysis. Architectures such as U-Net and its variants are widely used to enable the accurate delineation of critical structures like radicles and cotyledons in complex agricultural images \cite{Minaee2021}. This spatial precision allows for the direct computation of morphological descriptors (e.g., area, symmetry, curvature), enabling a richer and more quantitative phenotypic analysis than is possible with detection-based approaches \cite{Toda2020}. Furthermore, segmentation networks are increasingly optimized for edge deployment. Lightweight models like BiSeNetV2 are specifically designed to run efficiently on resource-constrained hardware by using techniques like bilateral network structures and guided aggregation \cite{Yu2021}. This trend towards efficiency makes real-time inference on devices like the Raspberry Pi feasible for embedded scenarios \cite{Li2021}. These benefits, combined with architectural features like skip connections that preserve fine details, make semantic segmentation particularly effective for identifying small seeds ($\leq$ 15$\times$15 pixels), where detection models typically fail due to scale loss from successive downsampling operations \cite{Akkaya2023}. Nevertheless, large datasets are typically required to mitigate overfitting.
+
+In summary (see Table~\ref{tab:sota_comparison}), while traditional systems offer robustness in controlled environments, and modern deep learning models achieve high accuracy in lab conditions, none of the existing approaches fully satisfy the joint requirements of morphological precision, data efficiency, and lightweight deployment for in vitro seed germination analysis on embedded systems.
+
+\begin{table}[H]
+\centering
+\caption{Summary of seed germination analysis platforms and models}
+\label{tab:sota_comparison}
+\resizebox{0.9\linewidth}{!}{
+\begin{tabular}{@{}p{0.25\linewidth}p{0.25\linewidth}p{0.25\linewidth}p{0.2\linewidth}@{}}
+\toprule
+\textbf{Approach} & \textbf{Key Capabilities} & \textbf{Application Domain} & \textbf{Limitations} \\
+\midrule
+SVIS \cite{Hoffmaster2005} & Color-based scoring with scanner & Germination percentage estimation & Manual intervention; low throughput \cite{zhang2018high} \\
+\addlinespace
+GERMINATOR \cite{joosen2010germinator} & Batch scoring, time series support & Large seed batches & No spatial analysis; binary germination focus \cite{liu2025phenotyping} \\
+\addlinespace
+DiSCount \cite{Masteling2020} & High-speed detection, 3.4\% error & Striga seed phenotyping & Limited generalization; fixed resolution \\
+\addlinespace
+ANN with shape descriptors \cite{Lurstwut2017} & Color–shape–texture classification & Rice, cereals & Requires feature engineering; not end-to-end \cite{nanni2017handcrafted} \\
+\addlinespace
+YOLOv8-Seg \cite{yu2025vt_yolov8_seg} & Instance segmentation, multi-species & General agricultural imaging & High memory demand; less effective on tiny seeds \cite{iet2024yolo} \\
+\addlinespace
+SOD–YOLOv8 \cite{chen2024sod_yolov8} & Small-object attention, +15\% recall & Microscopic phenotypes & Slow inference; not quantization friendly \\
+\addlinespace
+D-YOLOv8 \cite{wang2024dyolov8} & Deformable convolutions for detail & High-res phenotyping & Incompatible with edge deployment \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+
+
+\subsection{Deep Learning and Data Scarcity}
+
+Semantic segmentation has shown great promise in seed phenotyping and agricultural imaging tasks. However, its adoption remains limited by the scarcity of large, annotated datasets. Training deep models like U-Net or ResUNet from scratch on small datasets ($<$3,000 labeled images) typically leads to overfitting, domain sensitivity, and poor generalization \cite{lei2024deep}. This is particularly critical in biological domains, where annotations are labor-intensive, and biological realism must be preserved during data augmentation.
+
+In this context, \textbf{transfer learning} has emerged as a cornerstone technique. Pretrained models (e.g., VGG16, MobileNetV2 trained on ImageNet) allow reuse of general-purpose visual features, improving downstream task performance even with limited domain-specific data \cite{kornblith2019better, singh2020semantic}. This approach is especially powerful when combined with targeted \textbf{augmentation} strategies that preserve semantic consistency.
+
+While standard geometric and photometric augmentations (e.g., rotations, flips, exposure shifts) are safe and widely used, more advanced methods like GAN-based augmentation or AutoAugment introduce complexity and risk. Specifically, GANs may produce anatomically implausible seed textures, while AutoAugment incurs high search costs ($>$1,000 GPU-hours) and may yield transformations that disrupt morphological traits in small, sensitive objects \cite{wang2021pitfalls_arxiv, cubuk2019autoaugment}.
+
+Kernel-based regularization is another emerging strategy. Random Fourier Features (RFF) allow neural networks to capture high-frequency, non-linear patterns by embedding inputs into randomized kernel spaces \cite{rahimi2009random, peng2021random}. Their convolutional variant, Convolutional RFF (CRFF), improves over vanilla RFF by learning spatially-adaptive mappings. In \cite{aguirre2023deep} authors demonstrate that CRFF improves generalization in segmentation under data constraints and may serve as an alternative to pretrained encoders when transfer learning is not feasible.
+
+Table~\ref{tab:data_scarcity_comparison} summarizes these strategies, highlighting their practical roles, strengths, and limitations. The comparative analysis in Table~\ref{tab:data_scarcity_comparison} demonstrates that a pragmatic strategy combining transfer learning with simple data augmentations is the most effective approach to mitigate data scarcity in biological domains. This dual approach improves model generalization on small datasets \cite{kornblith2019better, shorten2019survey} without introducing the high computational costs or semantic artifacts that can arise from more complex techniques like AutoAugment or GANs \cite{cubuk2019autoaugment, wang2021pitfalls_arxiv}. Therefore, for the objectives of this work—which prioritize a robust and reproducible pipeline—this combination provides the most solid foundation for model training.
+
+\begin{table}[H]
+\centering
+\caption{Comparison of Data Scarcity Mitigation Strategies}
+\label{tab:data_scarcity_comparison}
+% Se ha eliminado una columna 'p{0.22\linewidth}'
+\resizebox{0.9\linewidth}{!}{
+\begin{tabular}{@{}p{0.20\linewidth}p{0.20\linewidth}p{0.28\linewidth}p{0.28\linewidth}@{}}
+\toprule
+\textbf{Technique} & \textbf{Category} & \textbf{Strengths / Benefits} & \textbf{Limitations (from Literature)} \\
+\midrule
+\textbf{Transfer Learning} & Transfer Learning & Accelerates convergence; improves generalization with small datasets \cite{kornblith2019better} & May suffer domain shift if source and target differ significantly \cite{jiang2022transferability} \\
+\addlinespace
+\textbf{Simple Augmentations} (e.g., flip, rotate) & Data Augmentation & Easy to implement; improves model robustness without synthetic artifacts \cite{shorten2019survey} & Limited capacity to introduce novel semantic patterns; may not address deep feature diversity \cite{chlap2021augmentation} \\
+\addlinespace
+\textbf{Advanced Augmentations} (e.g., AutoAugment) & Data Augmentation & Can discover optimal augmentation policies automatically \cite{cubuk2019autoaugment} & High GPU cost; may distort fine features in small objects \cite{cubuk2019autoaugment} \\
+\addlinespace
+\textbf{GAN-based Augmentation} & Data Augmentation & Can generate synthetic images in rich visual domains \cite{zeng2024image} & Requires tuning; prone to hallucinations and mode collapse \cite{wang2021pitfalls_arxiv} \\
+\addlinespace
+\textbf{RFF / CRFF} & Kernel-based Regularization & Enhances generalization; captures non-linear patterns from limited data \cite{aguirre2023deep} & Still experimental; less mature than standard \gls*{CNNs} \cite{yang2022kernel} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+
+
+\subsection{Efficient Edge Deployment}
+
+Deploying deep learning models on embedded hardware introduces stringent constraints in terms of latency, memory usage, and power consumption \cite{liu2024lightweight}. Devices such as the Raspberry Pi 3 (ARM Cortex-A72, 1 GB RAM) are widely used in agricultural monitoring due to their affordability and ease of integration. However, these devices are poorly suited to standard segmentation architectures, which are typically designed for GPU execution and high-throughput pipelines.
+
+To address this, \textbf{two primary strategies} have proven effective: architectural efficiency and post-training optimization.
+
+\textbf{Lightweight CNN architectures}---such as MobileNetV2, ESPNet, and EfficientNet-Lite---leverage depthwise separable convolutions and compact building blocks to minimize inference latency \cite{sandler2018mobilenetv2, mehta2018espnet}. Among these, MobileNetV2 stands out for its strong trade-off between accuracy and efficiency, with mature TensorFlow Lite (\gls*{TFLite}) support and stable quantization performance \cite{springer2024edge}. Although even lighter models such as GhostNet have been proposed, they often suffer from numerical instability during 8-bit quantization, leading to degraded predictions in practice \cite{han2022ghostnet}.
+
+\textbf{Post-training \gls*{INT8} quantization} further reduces computational cost by converting model weights and activations from 32-bit floats to 8-bit integers. \gls*{TFLite} enables this transformation without retraining, offering up to 4$\times$ model compression and substantial CPU acceleration with minimal accuracy loss \cite{jacob2018quantization}. Unlike techniques such as pruning or knowledge distillation, quantization can be applied to pretrained models with minimal effort and avoids long retraining cycles \cite{liang2021pruning}.
+
+While alternatives like ONNX Runtime or TensorRT support model optimization, they are less effective on ARM CPUs without dedicated GPU/NPU acceleration. In particular, ONNX quantized models perform up to 3$\times$ slower than their \gls*{TFLite} equivalents on the Raspberry Pi \cite{chen2022onnxarm}, and TensorRT is not designed for ARM Cortex-A72 platforms without CUDA support \cite{guo2021tensorrt}.
+
+Table~\ref{tab:edge_deployment_comparison} summarizes the comparative strengths and trade-offs of the edge deployment strategies considered in this work. In a nutshell, deploying deep segmentation models in embedded agricultural systems requires balancing performance, size, and compatibility. Based on empirical evidence and hardware constraints, combining MobileNetV2-style architectures with post-training \gls*{INT8} quantization using \gls*{TFLite} remains the most effective and reliable approach for edge deployment.
+
+\begin{table}[H]
+\centering
+\caption{Comparison of Edge Deployment Strategies}
+\label{tab:edge_deployment_comparison}
+\resizebox{0.9\linewidth}{!}{
+\begin{tabular}{@{}p{0.20\linewidth}p{0.20\linewidth}p{0.28\linewidth}p{0.28\linewidth}@{}}
+\toprule
+\textbf{Technique} & \textbf{Category} & \textbf{Strengths / Benefits} & \textbf{Limitations (from Literature)} \\
+\midrule
+\textbf{Lightweight \gls*{CNNs}} (e.g., MobileNetV2) & Architecture Design & Optimized for mobile CPUs and embedded hardware \cite{sandler2018mobilenetv2} & Typically lower accuracy compared to large models \cite{mehta2018espnet} \\
+\addlinespace
+\textbf{Post-Training Quantization (\gls*{INT8})} & Quantization & Achieves $\sim$4× size reduction and CPU acceleration with minor accuracy loss \cite{jacob2018quantization} & Accuracy drop depends on calibration quality and operator support \cite{gholami2021survey} \\
+\addlinespace
+\textbf{Pruning / Knowledge Distillation} & Compression & Can reduce redundancy and improve inference speed \cite{li2020pruning} & Requires retraining and hyperparameter tuning; benefits less consistent than quantization \cite{molchanov2019importance} \\
+\addlinespace
+\textbf{Transformers / EdgeViT} & Architecture Design & Offers high accuracy and global context modeling \cite{wang2023edgevit} & 2–3× slower than lightweight \gls*{CNNs} on ARM CPUs; difficult to quantize reliably \cite{han2022vision} \\
+\addlinespace
+\textbf{ONNX Runtime (Edge)} & Inference Runtime & Supports model portability and is framework agnostic \cite{chen2022onnxarm} & Up to 3× slower than \gls*{TFLite} for quantized models on ARM hardware \cite{chen2022onnxarm} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+
+
+\subsection*{Summary}
+
+In summary, automated seed germination analysis has evolved from rule-based and classical machine learning approaches to deep learning systems capable of performing object detection and, more recently, semantic segmentation. While early methods offered simplicity and interpretability, they lacked robustness to environmental variability and failed to capture fine-grained morphological traits. Detection-based deep learning models, such as YOLOv8 and Faster R-CNN, significantly improved accuracy and generalization, yet they remain limited by their reliance on bounding boxes, particularly for small or overlapping seeds.
+
+Semantic segmentation architectures, including U-Net and BiSeNetV2, provide pixel-level precision and enable detailed morphological analysis. These models are especially well-suited for germination tasks that require precise identification of structures like radicles and cotyledons. However, their application is constrained by two persistent challenges: the scarcity of annotated data and the computational limitations of edge devices commonly used in agricultural settings. Recent efforts to address these gaps include the use of transfer learning, kernel-based regularization (e.g., CRFF), and post-training quantization techniques compatible with TensorFlow Lite.
+
+Despite these advances, no existing solution fully satisfies the joint requirements of morphological accuracy, data efficiency, and lightweight deployment. Current models either sacrifice detail for speed, depend heavily on large labeled datasets, or are incompatible with low-power hardware. These limitations highlight the need for integrated pipelines that combine efficient segmentation backbones, data-efficient learning strategies, and edge-ready optimizations.
+
+
+Table~\ref{tab:sota_summary} summarizes the comparative performance, strengths, and limitations of key approaches relevant to seed germination analysis, as discussed in this section.
+
+\begin{table}[h!]
+\centering
+\caption{Comparative Summary of State-of-the-Art Methods for Automated Seed Germination Analysis}
+\label{tab:sota_summary}
+\resizebox{0.9\linewidth}{!}{
+\begin{tabular}{@{}p{0.22\linewidth}p{0.22\linewidth}p{0.23\linewidth}p{0.27\linewidth}@{}}
+\toprule
+\textbf{Approach} & \textbf{Targeted Problem} & \textbf{Strengths} & \textbf{Limitations} \\
+\midrule
+\textbf{Rule-based systems (e.g., SVIS, GERMINATOR)} & Morphological trait scoring in controlled settings & Simple, interpretable, low-cost hardware & Sensitive to lighting; lacks spatial detail; poor scalability \\
+\addlinespace
+
+\textbf{Classical \gls*{ML} (SVM, ANN)} & Trait classification from engineered features & Moderate accuracy in known domains & Requires handcrafted features; weak generalization; not end-to-end \\
+\addlinespace
+
+\textbf{Object detection (YOLOv8, Faster R-CNN)} & Seed localization and detection across species & High accuracy; fast inference; well-studied & Bounding boxes lack detail; small object recall is limited \\
+\addlinespace
+
+\textbf{Semantic segmentation (U-Net, BiSeNetV2)} & Pixel-level morphological segmentation & High precision; supports shape analysis & Needs labeled data; higher inference cost \\
+\addlinespace
+
+\textbf{Transfer Learning (e.g., MobileNetV2 pretrained)} & Data scarcity mitigation & Improves generalization with few samples & May suffer domain shift; limited biological priors \\
+\addlinespace
+
+\textbf{\gls*{CRFF} / Kernel Regularization} & Generalization under small data regimes & Captures non-linear patterns; flexible & Still experimental; limited deployment studies \\
+\addlinespace
+
+\textbf{Post-training Quantization (\gls*{TFLite} \gls*{INT8})} & Efficient edge deployment & 4× model size reduction; compatible with ARM CPUs & May lose accuracy; not all ops are quantizable \\
+\addlinespace
+
+\textbf{Transformers / ViTs (EdgeViT)} & Context-aware feature extraction & High accuracy; global attention & Incompatible with edge devices; slow inference; difficult to quantize \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Objectives}
+
+\subsection*{General Objective}
+To develop a deep learning-based approach for semantic segmentation of seed germination stages for the automated monitoring of in vitro and MST environments, with the aim of overcoming limitations in data scarcity, ensuring morphological precision, and demonstrating embedded deployment feasibility. 
+
+\subsection*{Specific Objective 1}
+To implement and evaluate the performance of CNN-based segmentation architectures under in vitro and MST environments, identifying the most robust models specifically under data-constrained conditions.
+
+\subsection*{Specific Objective 2}
+To develop a strategy applying transfer learning to model backbones and data augmentation to the training dataset, to enhance seed segmentation tasks and model generalization under data scarcity conditions.
+
+\subsection*{Specific Objective 3}
+To deploy the optimized deep learning models on ARM-based edge devices by applying post-training quantization techniques, validating their performance in terms of efficiency and real-time feasibility.
+
+%======================================================================
+\section{Thesis Structure and Main Contributions for Seeds Segmentation}
+
+The next parts of this thesis are organized as follows. In Chapter \ref{ch:chapter_2} the materials and methods are presented, Chapter \ref{ch:chapter_3} shows the experimental setup. Chapter \ref{ch:chapter_4} presents and discusses the obtained results. Finally, Chapter \ref{ch:chapter_5} offers the conclusions and final remarks. This thesis develops and validates a complete methodology for efficient semantic segmentation in data-scarce agricultural environments, designed explicitly for embedded hardware deployment. The specific research aims are addressed via three primary contributions, which are summarized below.
+
+\subsection{Comparison of CNN-based Approaches}
+The first contribution of this research consists in comparing different CNN-based segmentation architectures under the particular condition of having few annotated samples in an agricultural scenario. Although many works report results on large datasets or in medical domains, limited attention has been given to applications where annotations are scarce and costly, such as seed germination. This thesis contributes by identifying which model configurations —including training from scratch, transfer learning, and CRFF-based strategies— achieve the best performance in these conditions, thus providing practical guidelines for architecture selection in seed segmentation tasks. In line with the deployment objectives, the study focused on lightweight and classical segmentation models rather than highly complex architectures.  
+
+\subsection{Validation of Data-Centric Solutions for Seed Segmentation}
+The second contribution addresses the critical challenge of preventing overfitting, a direct consequence of data scarcity in biological image analysis. Rather than relying on larger or more complex models, this work validates data-centric strategies—including geometric and photometric augmentations, transfer learning, and kernel-based CRFF representations—as effective regularizers that improve model generalization under limited annotated data. The key contribution lies in showing that these techniques, when combined, substantially improve model generalization and robustness. In this way, the thesis offers clear guidelines on which strategies are most effective for strengthening training in agricultural scenarios with limited resources. This validation was carried out over lightweight segmentation baselines, ensuring that the solutions remain compatible with constrained computational environments.  
+
+\subsection{Efficiency Optimization for Edge AI Deployment and Seed Segmentation}
+Finally, this work contributes to the challenge of deploying models on low-cost embedded hardware, an aspect often overlooked in the literature. While most studies stop at laboratory validations, here lightweight architectures such as MobileNetV2 are combined with post-training INT8 quantization in TensorFlow Lite, tested directly on a Raspberry Pi 3. The contribution lies in demonstrating that it is possible to maintain competitive segmentation accuracy while drastically reducing model size and inference latency. This confirms the feasibility of autonomous and periodic seed germination monitoring through embedded systems in real agricultural environments. Moreover, the study deliberately prioritized lightweight and classical segmentation architectures to guarantee practical deployment feasibility.  
+

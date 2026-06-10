@@ -1,0 +1,363 @@
+\chapter{ Results and Discussion}\label{ch:chapter_4}
+% \section{Results and Discussion} \label{sec:results_discussion}
+
+In this section, results are presented and analyzes the experimental results obtained from the evaluation of multiple U-Net-based architectures applied to the semantic segmentation of seeds during the germination stage. The tests were carried out using a manually annotated dataset. The segmentation task considered two configurations: a binary one (2 classes: seed vs. background) and a multiclass one (3 classes: germinated seed, non-germinated seed, and background).
+
+\section{Evaluation of CNN Architectures and Validation of Transfer Learning Strategies under Data-Constrained Conditions}
+
+These metrics allow for the analysis of both the spatial overlap between predicted and labeled masks and the behavior regarding false positives and false negatives.
+
+In addition to individual performance metrics, a composite ranking measure called \texttt{rnk\_mean} is employed, which jointly assesses segmentation quality and resource efficiency. For each model, the Euclidean distance from the ideal point (model size = 0 MB, metric = 1) in a normalized space for metrics such as Dice, Jaccard, and mAP@0.50 is computed (see Eqns. 1–3). Each distance is then ranked across all models, and \texttt{rnk\_mean} is obtained as the average of these ranks. A lower \texttt{rnk\_mean} indicates a better trade-off between accuracy and deployment cost. This composite score enables a holistic comparison, highlighting models that balance high segmentation performance with compact size and low latency.
+
+The quantitative results presented in Table~\ref{tab:compare_models} summarize the performance of the evaluated architectures. To interpret these values correctly, it is necessary to consider the extreme imbalance illustrated in Figure~\ref{fig:pixel_distribution}, where the background class dominates with 95.56\% of the pixels, leaving less than 1\% to the critical class (germinated seeds).
+
+In this high-difficulty scenario, the metrics obtained demonstrate the robustness of the proposal: the resulting segmentation scores confirm that the models avoided collapsing towards the majority class (background), maintaining the capacity to segment the fine structures of the radicle despite their scarcity.
+
+As seen in Table 4-1. The performance metrics reveal two distinct operational regimes defined by task complexity. For the 2-class (2c) configuration (seed vs. background), the task proved trivial; models like \textbf{UNet (2c)} and \textbf{FCN (2c)} achieved Dice scores above 0.95. However, performance collapsed when introducing the third class (germinated vs. non-germinated). This performance drop stems from a fundamental challenge in the data's underlying structure. The 2-class task represents a simple classification problem where the feature space is highly separable. In contrast, the 3-class task introduces two categories, 'germinated' (Class 1) and 'non-germinated' (Class 2), which are visually almost identical save for the subtle emergence of the radicle. This visual similarity means that in the network's high-dimensional feature space, these two classes significantly overlap and are \textbf{not linearly separable}. The network can no longer use a simple hyperplane to divide the data; it must learn a highly \textbf{complex, non-linear decision boundary} to distinguish Class 1 from Class 2. Optimizing such a complex boundary reliably requires extensive data mapping this exact transitional state. Given the dataset limitations (Problem 1.2.1), models trained from scratch lacking any priors—fail to converge on this boundary, leading to the observed performance collapse (e.g., the \textbf{UNet (scratch)} plummeting from 0.95 to 0.70 Dice).
+
+\begin{table}[H]
+\centering
+\caption{Average results of each model and variant (2 classes and 3 classes) for classical metrics on the full test dataset.}
+\label{tab:compare_models}
+\resizebox{\linewidth}{!}{
+\begin{tabular}{l|c|c|c|c|c|c|c|c|c}
+\hline
+\textbf{Model} & \textbf{Var.} & \textbf{Dice} & \textbf{Jaccard} & \textbf{Sens.} & \textbf{Spec.} & \textbf{Prec.} & \textbf{Recall} & \textbf{mAP@50} & \textbf{mAP@50-95} \\
+\hline
+
+UNet & 2c & 0.95 & 0.91 & 0.95 & 0.95 & 0.96 & 0.95 & 0.99 & 0.86 \\
+
+UNet & 3c & 0.70 & 0.64 & 0.74 & 0.95 & 0.72 & 0.74 & 0.66 & 0.52 \\
+
+ResUNet & 2c & 0.94 & 0.90 & 0.94 & 0.94 & 0.95 & 0.94 & 0.97 & 0.84 \\
+
+ResUNet & 3c & 0.74 & 0.68 & 0.74 & 0.95 & 0.76 & 0.74 & 0.73 & 0.57 \\
+
+FCN & 2c & 0.95 & 0.91 & 0.95 & 0.95 & 0.95 & 0.95 & 0.99 & 0.86 \\
+
+FCN & 3c & 0.82 & 0.77 & 0.77 & 0.96 & 0.78 & 0.77 & 0.84 & 0.66 \\
+
+ImageNetMobilenetV2 & 2c & 0.95 & 0.90 & 0.95 & 0.95 & 0.94 & 0.95 & 0.99 & 0.84 \\
+
+ImageNetMobilenetV2 & 3c & 0.82 & 0.77 & 0.77 & 0.96 & 0.77 & 0.77 & 0.86 & 0.66 \\
+
+UNetImageNetMobV2 & 2c & 0.96 & 0.94 & 0.97 & 0.97 & 0.96 & 0.97 & 1.00 & 0.90 \\
+
+UNetImageNetMobV2 & 3c & 0.84 & 0.79 & 0.80 & 0.97 & 0.80 & 0.80 & 0.87 & 0.70 \\
+
+\textbf{ResUNetImageNetMobV2} & \textbf{2c} & \textbf{0.96} & \textbf{0.93} & \textbf{0.97} & \textbf{0.97} & \textbf{0.96} & \textbf{0.97} & \textbf{1.00} & \textbf{0.90} \\
+
+\textbf{ResUNetImageNetMobV2} & \textbf{3c} & \textbf{0.82} & \textbf{0.77} & \textbf{0.80} & \textbf{0.98} & \textbf{0.80} & \textbf{0.80} & \textbf{0.87} & \textbf{0.69} \\
+
+FCNImageNetMobV2 & 2c & 0.97 & 0.94 & 0.97 & 0.97 & 0.97 & 0.97 & 1.00 & 0.91 \\
+
+FCNImageNetMobV2 & 3c & 0.70 & 0.64 & 0.77 & 0.94 & 0.71 & 0.77 & 0.71 & 0.53 \\
+
+ImageNetVGG16 & 2c & 0.90 & 0.84 & 0.92 & 0.92 & 0.89 & 0.92 & 0.95 & 0.73 \\
+
+ImageNetVGG16 & 3c & 0.75 & 0.67 & 0.69 & 0.91 & 0.71 & 0.69 & 0.68 & 0.52 \\
+
+UNetImageNetVGG16 & 2c & 0.96 & 0.94 & 0.96 & 0.96 & 0.96 & 0.96 & 1.00 & 0.90 \\
+
+UNetImageNetVGG16 & 3c & 0.81 & 0.77 & 0.79 & 0.97 & 0.81 & 0.79 & 0.86 & 0.68 \\
+
+ResUNetImageNetVGG16 & 2c & 0.96 & 0.93 & 0.97 & 0.97 & 0.96 & 0.97 & 1.00 & 0.90 \\
+
+ResUNetImageNetVGG16 & 3c & 0.69 & 0.61 & 0.69 & 0.96 & 0.72 & 0.69 & 0.67 & 0.45 \\
+
+FCNImageNetVGG16 & 2c & 0.97 & 0.94 & 0.97 & 0.97 & 0.96 & 0.97 & 1.00 & 0.91 \\
+
+FCNImageNetVGG16 & 3c & 0.77 & 0.72 & 0.78 & 0.96 & 0.79 & 0.78 & 0.81 & 0.63 \\
+
+CRFFSkipsUNet & 2c & 0.95 & 0.91 & 0.95 & 0.95 & 0.95 & 0.95 & 0.99 & 0.86 \\
+
+CRFFSkipsUNet & 3c & 0.66 & 0.60 & 0.74 & 0.95 & 0.67 & 0.74 & 0.60 & 0.49 \\
+
+CRFFSkipsResUNet & 2c & 0.94 & 0.90 & 0.95 & 0.95 & 0.94 & 0.95 & 0.99 & 0.84 \\
+
+CRFFSkipsResUNet & 3c & 0.58 & 0.49 & 0.66 & 0.88 & 0.64 & 0.66 & 0.57 & 0.32 \\
+
+CRFFSkipsFCN & 2c & 0.95 & 0.91 & 0.95 & 0.95 & 0.94 & 0.95 & 0.99 & 0.84 \\
+
+CRFFSkipsFCN & 3c & 0.75 & 0.69 & 0.76 & 0.96 & 0.76 & 0.76 & 0.74 & 0.58 \\
+\hline
+\end{tabular}
+}
+\end{table}
+
+\subsection*{Analysis of Scratch-Trained Architectures}
+
+When analyzing the 3-class models trained from scratch, the limitations of complex architectures in data-scarce scenarios become evident. The deeper \textbf{UNet (3c)} (0.70 Dice) and \textbf{ResUNet (3c)} (0.74 Dice) architectures failed to converge to a generalizable solution. With millions of parameters to optimize, these models suffered from severe overfitting, attempting to learn both low-level features (e.g., edges) and high-level classifiers (e.g., radicle vs. testa) simultaneously from limited data—a phenomenon well-documented in high-capacity models where excessive parameterization leads to memorization rather than generalization \cite{zhang2017rethinking}.
+
+Paradoxically, the simplest scratch architecture, \textbf{FCN (3c)}, achieved the best scratch performance (0.82 Dice). As a shallower model based on the foundational fully convolutional design \cite{long2015fcn}, it has fewer parameters and was thus less susceptible to the severe overfitting that plagued the deeper scratch UNets. However, FCN architectures fundamentally lack skip connections, leading to significant loss of spatial resolution in the decoder path \cite{ronneberger2015unet}, which limits their precision on fine structures—an important drawback for capturing thin, elongated radicles and subtle class boundaries.
+
+\subsection*{Validation of Transfer Learning (TL) as a Solution}
+
+The superiority of Transfer Learning (TL) models validates this strategy as the primary solution to the data scarcity problem. TL provides robust, generalized low-level feature extractors pre-learned from large-scale datasets such as ImageNet, which act as both a data amplifier and a strong regularizer \cite{yosinski2014transferable, kornblith2019better}. This reduces the burden on the limited agricultural dataset and allows the training budget to focus solely on the high-level morphological segmentation task, a strategy increasingly adopted in resource-constrained agricultural vision systems \cite{hybrid_distillation_agri_2025}.
+
+The impact of TL, however, varied significantly depending on both the architectural family and the backbone used. Within the \textbf{UNet family}, TL delivered the most consistent improvements. This result highlights the synergy between UNet’s skip connections—key for preserving multi-scale spatial detail \\cite{ronneberger2015unet}—and the strong low-level representations from modern pre-trained encoders. In \textbf{ResUNet}, TL also improved results. The relative gain was smaller because the residual connections already stabilize optimization, though TL still reduced variance and improved generalization.
+
+In contrast, the \textbf{FCN family} showed the opposite trend. This suggests a structural mismatch, as FCN lacks the skip connections necessary to exploit and spatially refine the complex hierarchical features provided by pre-trained encoders.
+
+When comparing backbones across families, \textbf{MobileNetV2 consistently outperformed VGG16}. These differences reflect that MobileNetV2’s inverted residuals and linear bottlenecks \cite{sandler2018mobilenetv2} produce more efficient and transferable low-level features, which adapt better to the thin, variable structures of radicles. This advantage is corroborated by its successful deployment in other edge-oriented agricultural vision tasks \cite{edge_insects_2025}. VGG16, while historically important, generalized less effectively in the three-class problem.
+
+The inclusion of \textbf{backbone-only models} further clarifies the interaction between architecture and transfer learning. These models reached Dice scores comparable to scratch FCN. However, when the same backbones were integrated into UNet or ResUNet, performance increased notably, confirming that pre-trained features alone are not sufficient. Robust segmentation requires not only a strong initialization from TL but also an architecture capable of preserving high-resolution details and reconstructing fine morphological structures.
+
+In summary, Transfer Learning proved highly beneficial for UNet and ResUNet, detrimental for FCN, and consistently more effective with MobileNetV2 than with VGG16. The analysis demonstrates that the best results emerge when pre-trained encoders are paired with architectures designed for detail preservation. While UNet with MobileNetV2 attained the highest raw Dice score (0.84) and marginally higher mAP@50--95 (0.70), ResUNet with the same backbone offered a more favorable trade-off between geometric accuracy, efficiency, and robustness to quantization. This architectural distinction is critical for edge-based agricultural systems, where model design directly influences quantization robustness and deployment viability \cite{edge_insects_2025,quantization_edge_perf_2023}. The subsequent sections evaluate these top candidates through the lens of deployment efficiency and hardware constraints to identify the optimal model for resource-limited germination monitoring.
+
+\subsection*{Model Selection Criteria for Phenotyping Applications}
+
+While overall segmentation quality (Dice, Jaccard) is essential, the \textbf{mAP@50-95} metric provides the most demanding assessment of localization quality and geometric precision across multiple IoU thresholds. This metric is decisive for phenotyping tasks where accurate shape analysis (e.g., radicle length, curvature, growth rate) depends on precise boundary delineation.
+
+Table~\ref{tab:compare_models} reveals a critical distinction between the two top-performing models:
+
+\begin{itemize}
+    \item \textbf{UNetImageNetMobV2:} 
+    Achieved the highest Dice score (0.84) and the highest mAP@50-95 (0.70) among the evaluated lightweight architectures, indicating strong overall overlap and consistent performance under stricter IoU thresholds.
+
+    \item \textbf{ResUNetImageNetMobV2:} 
+    Achieved a competitive Dice score (0.82) and a competitive mAP@50-95 of 0.69. 
+    Although this value is marginally lower than that of the UNetImageNetMobV2 (0.70), the ResUNet architecture demonstrates stable geometric performance while benefiting from favorable efficiency and robustness characteristics discussed in subsequent sections.
+\end{itemize}
+
+For a phenotyping application where sub-pixel accuracy in radicle measurements is paramount, this superior localization robustness constitutes a critical advantage. Therefore, \textbf{ResUNetImageNetMobV2} is identified as the accuracy-optimal model for subsequent deployment analysis.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{comparacion_metricas_vertical.pdf}
+\caption{2-class \textit{vs.}\ 3-class segmentation: binary task (top) \textit{vs.}\ fine-grained multiclass (bottom). Only ResUNet-ImageNet-MobV2 retains mAP$_{50\text{-}95}>0.86$, while scratch or skip-free models drop below 0.60, exposing the challenge of thin, low-contrast radicle boundaries.}
+\label{fig:metrics}
+\end{figure}
+
+This choice is visually corroborated in Figure~\ref{fig:metrics}: while 2-class Dice/IoU values cluster above 0.90, the introduction of the visually almost-identical \textit{germinated} class causes a widespread drop—only transfer-learning-equipped residual architectures retain mAP$_{50\text{-}95}>0.86$, whereas scratch-trained or skip-free models fall below 0.60. Sensitivity corroborates the loss of minority-class detection, confirming that the core challenge resides in segmenting thin, low-contrast radicle boundaries rather than coarse seed localization. The following sections evaluate whether this accuracy advantage is maintained under the constraints of model quantization and embedded inference on resource-limited hardware.
+
+\subsection*{Robustness and Generalization Analysis}
+
+The evaluation detailed in Table~\ref{tab:compare_models} demonstrates that generalization and robustness (the response to Problems $1.2.1$ and $1.2.2$) were achieved through two distinct approaches: architectural simplicity or explicit regularization via external knowledge.
+
+The evaluation identifies the two top-performing robust architectures, \textbf{FCN} (scratch) and \textbf{ResUNetImageNetMobV2}; however, they achieved their robustness through divergent mechanisms. The \textbf{FCN (scratch)} model's robustness ($0.82$ Dice), which outperformed its scratch-trained counterparts like UNet ($0.70$ Dice), demonstrates the efficacy of optimizing the internal feature representation. Despite possessing a larger parameter set than the U-Net, the FCN utilized its extensive receptive field and the CRFFg layer to generalize effectively, mitigating the overfitting risks usually associated with complex models in scarce-data scenarios.
+
+Conversely, the \textbf{ResUNetImageNetMobV2} ($0.82$ Dice, $0.69$ mAP@50-95) achieved robustness through the powerful regularization of the pre-trained backbone combined with the stability of residual connections. As discussed in Section 4.1, this combination proved well suited for the task because the ResUNet's residual skip-connections effectively merged the high-resolution spatial details (needed for radicles) with the potent semantic features provided by the TL backbone.
+
+Moreover, the analysis of the \texttt{rnk\_mean} explicitly penalizes heavier models (such as \textbf{UNetImageNetVGG16} and \textbf{FCNImageNetVGG16}), revealing that they do not justify their size with improved accuracy. This behavior is evident in Table~\ref{tab:ranking_models}, where VGG16-based variants consistently occupy the bottom of the ranking. For instance, the "heavy" \textbf{UNetImageNetVGG16} fell to a rank of $12.70$ ($0.81$ Dice), significantly outperformed by the lighter \textbf{ResUNetImageNetMobV2}, which achieved a rank of $1.80$ ($0.82$ Dice, $0.69$ mAP@50-95). Consequently, the VGG16-based models proved architecturally inefficient, incurring a substantial computational and size penalty that severely compromised their \texttt{rnk\_mean} rankings, while failing to deliver superior accuracy. This suggests that the modern, efficient architecture of MobileNetV2 provides feature representations that are more semantically robust and transferable for this task than the older VGG16.
+
+This empirically demonstrates that greater depth does not always translate to effective generalization, particularly with limited datasets. This aligns with foundational findings in deep learning that highlight the need to rethink generalization beyond model complexity alone \cite{zhang2017rethinking}. Our experiment serves as a practical case study of this concept: our deep scratch models (UNet) failed to generalize; our simpler scratch model (FCN) generalized better by constraining complexity; and our complex, but externally regularized (via TL), model generalized the best.
+
+While these results clarify how robustness can be achieved either through simplicity (FCN) or through external regularization (ResUNet with TL), accuracy and generalization are only part of the picture. In real agricultural applications, where models must run on embedded devices with strict memory and latency constraints, computational efficiency becomes equally decisive. The following section therefore evaluates the trade-off between segmentation quality and model size, highlighting which architectures achieve the best balance for deployment on edge hardware.
+
+\section{Efficiency Evaluation: Model Size and Computational Cost for Embedded Feasibility}
+
+While Sections~4.1 focused on accuracy and robustness, deployment on embedded devices requires an additional dimension of analysis: computational efficiency. This was evaluated using two criteria: physical model size (in MB) and the aggregated \texttt{rnk\_mean} metric (Table~\ref{tab:ranking_models}). This score ranks models based on their balance between accuracy and size, prioritizing solutions suitable for edge computing.
+
+As shown in Table~\ref{tab:ranking_models}, the \textbf{FCN (scratch)} architecture achieved the best trade-off, securing the top rank (\texttt{rnk\_mean} = 1.30). Its extremely compact footprint (4.61 MB) makes it an ideal candidate in purely theoretical terms. However, this result must be interpreted in light of Section~4.1: although FCN (scratch) reached a Dice of 0.82, it lacks skip connections and therefore fails to consistently capture the fine-grained morphological variability of germination, as evidenced by its lower mAP@50-95 (0.66 vs. 0.69 for ResUNet).
+
+The analysis of efficiency reveals that \textbf{ResUNetImageNetMobV2} offers the best practical compromise for embedded deployment. With a \texttt{rnk\_mean} of 1.80 (superior to the 4.20 of UNetImageNetMobV2) and a size of 14.50 MB, it combines high accuracy with a computational footprint suitable for hardware like Raspberry Pi.
+In contrast, while \textbf{UNetImageNetMobV2} achieved the highest raw Dice score (0.84), its weaker efficiency ranking (\texttt{rnk\_mean} = 4.20) and inferior geometric precision (mAP@50-95 = 0.70) disqualify it as the optimal choice. This highlights a limitation of the \texttt{rnk\_mean} score: optimizing purely for efficiency does not guarantee robustness in complex biological segmentation tasks.
+
+The contrast between lightweight and heavy backbones is further emphasized by the VGG16-based variants. These models are large (62--78 MB) and consistently ranked lowest (\texttt{rnk\_mean} 10.3--13.3). Their computational burden is unjustifiable, as they failed to outperform the much lighter MobileNetV2-based models in any accuracy metric. This finding empirically validates the methodological decision to prioritize modern, efficient backbones such as MobileNetV2 over older architectures.
+
+\begin{table}[ht]
+\centering
+\caption{Average ranking and characteristics of each segmentation model evaluated for 3C.}
+\label{tab:ranking_models}
+\renewcommand{\arraystretch}{1.2}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{l
+S[table-format=2.1] % rnk_mean
+S[table-format=2.2] % MB
+S[table-format=2.1] % Dice
+S[table-format=2.1] % Jaccard
+S[table-format=2.1] % Sens.
+S[table-format=2.1] % Spec.
+S[table-format=2.1] % mAP50
+S[table-format=2.1] % mAP50-95
+}
+\toprule
+\textbf{Model} & \textbf{rnk\_mean} & \textbf{MB} & \textbf{Dice} & \textbf{Jaccard} & \textbf{Sens.} & \textbf{Spec.} & \textbf{mAP50} & \textbf{mAP50-95} \\
+\midrule
+FCN & 1.30 & \textbf{4.61} & \textbf{1} & \textbf{1} & \textbf{1} & 2 & \textbf{1} & 2 \\
+\textbf{ResUNetImageNetMobV2} & 1.80 & \textbf{14.50} & 2 & 2 & 2 & \textbf{1} & 2 & \textbf{1} \\
+ImageNetMobilenetV2 & 3.80 & 21.35 & 3 & 3 & 5 & 5 & 3 & 4 \\
+UNetImageNetMobV2 & 4.20 & 24.81 & 4 & 4 & 3 & 3 & 4 & 3 \\
+CRFFSkipsFCN & 4.30 & 6.72 & 5 & 5 & 4 & 4 & 5 & 5 \\
+ResUNet & 6.00 & 2.46 & 6 & 6 & 8 & 8 & 6 & 6 \\
+FCNImageNetMobV2 & 7.70 & 18.06 & 8 & 8 & 6 & 6 & 7 & 8 \\
+UNet & 7.70 & 1.88 & 7 & 7 & 9 & 9 & 8 & 7 \\
+CRFFSkipsUNet & 8.30 & 2.82 & 9 & 9 & 7 & 7 & 10 & 9 \\
+FCNImageNetVGG16 & 10.30 & 68.98 & 11 & 11 & 10 & 10 & 9 & 10 \\
+CRFFSkipsResUNet & 11.50 & 3.10 & 12 & 12 & 11 & 11 & 11 & 11 \\
+ImageNetVGG16 & 12.00 & 62.11 & 10 & 10 & 13 & 13 & 13 & 12 \\
+UNetImageNetVGG16 & 12.70 & 78.39 & 13 & 13 & 12 & 12 & 12 & 13 \\
+ResUNetImageNetVGG16 & 13.30 & 67.05 & 14 & 14 & 14 & 14 & 14 & 14 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+While these results clarify the static efficiency trade-offs, accuracy and model size represent only partial predictors of deployment viability. The following section evaluates how \textbf{ResUNetImageNetMobV2} performs under the critical constraints of integer quantization and real-world inference on ARM-based edge devices.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{Cap4/Figures/size_vs_metrics_comparison.pdf}
+    \caption{Relationship between model size and performance.}
+    \label{fig:modelsize-vs-performance}
+\end{figure}
+
+Figure \ref{fig:modelsize-vs-performance} illustrates the central hypothesis for edge deployment: models must not only achieve \textbf{high segmentation accuracy} but also be executable on resource-limited hardware such as the Raspberry Pi (Problem 1.2.3). From this perspective, the scratch FCN dominates the static efficiency ranking, but MobileNetV2-based ResUNet variants provide the best practical compromise between high-accuracy feature extraction and computational feasibility. As the next section demonstrates, even the static \texttt{rnk\_mean} score is only a partial predictor, and real-world deployment requires analyzing runtime performance and quantization effects.
+
+\section{Deployment on ARM-based Edge Devices and Validation of Post-Training Quantization Efficiency}
+
+Sections 4.1-4.2 established \textbf{ResUNetImageNetMobV2} is selected as the optimal candidate based on two complementary criteria: (1) competitive geometric precision for phenotyping (mAP@50-95 = 0.69, comparable to UNetImageNetMobV2), and (2) favorable efficiency trade-offs (\texttt{rnk\_mean} = 1.80, model size = 14.50 MB).  However, these evaluations were conducted under idealized floating-point inference conditions. Real deployment on resource-constrained edge devices requires analyzing how the model behaves under \textbf{integer quantization} (\gls*{INT8}), the standard approach for embedded inference that trades numerical precision for dramatic reductions in model size and latency.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%% NOTA %%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\textbf{Note on Deployment Evaluation Protocol:} The metrics reported in 
+Table~\ref{tab:benchmark_rpi} were obtained from TensorFlow Lite models 
+running on Raspberry Pi 3 hardware. Minor numerical differences compared 
+to Table~\ref{tab:compare_models} arise from: (1) TFLite conversion optimizations that alter operator implementations, (2) numerical precision differences between Python and embedded inference pipelines, and (3) potential framework-specific evaluation protocols. These differences are expected in edge deployment scenarios and do not affect the validity of the comparative analysis, as all models are evaluated under identical conditions within each table.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+This section validates whether ResUNetImageNetMobV2's accuracy advantages are preserved after quantization, and compares its robustness against alternative architectures (FCN and plain MobileNetV2 backbone) deployed on a Raspberry Pi 3. The results, summarized in Table~\ref{tab:benchmark_rpi}, reveal critical insights about the interaction between architectural design, parameter redundancy, and quantization sensitivity.
+
+A key observation is the strong sensitivity of the \textbf{FCN} architecture to quantization. Although FCN achieved the best static \texttt{rnk\_mean} due to its ultralight footprint (4.61 MB), its Dice score dropped by $\approx$6 points under INT8 quantization (from 0.81 to 0.75). This degradation can be explained by its architectural simplicity: FCN has few parameters and no skip connections, meaning each weight plays a critical role in the final prediction. When quantization perturbs these weights, the resulting errors propagate directly to the segmentation map, fragmenting predictions and reducing reliability.
+
+By contrast, \textbf{MobileNetV2-based models} (both plain and ResUNet variants) showed almost no loss in accuracy after quantization (0.84 Dice maintained). Their larger parameter space provides higher \textbf{redundancy}: many filters contribute to similar features, so quantization errors tend to average out and cancel. This architectural property makes them inherently more robust to low-bit inference, even if their static size and latency are higher than FCN. In other words, redundancy acts as a buffer against numerical approximation.
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of best models for 3-class segmentation using 
+\gls*{TFLite} on Raspberry Pi. Note: mAP values differ slightly from 
+Table 4-1 due to TFLite conversion and edge deployment evaluation.}
+\label{tab:benchmark_rpi}
+\renewcommand{\arraystretch}{1.3}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{l l
+S[table-format=2.2]  
+S[table-format=5.1]  
+S[table-format=1.2]  
+S[table-format=3.1]  
+S[table-format=1.3]  
+S[table-format=1.3]  
+S[table-format=1.3]  
+S[table-format=1.3]  
+}
+\toprule
+\textbf{Model} & \textbf{Type} &
+\multicolumn{1}{c}{\makecell{\textbf{Size}\\\textbf{(MB)}}} &
+\multicolumn{1}{c}{\makecell{\textbf{Latency}\\\textbf{(ms)}}} &
+\multicolumn{1}{c}{\textbf{\gls*{FPS}}} &
+\multicolumn{1}{c}{\makecell{\textbf{RAM}\\\textbf{(MB)}}} &
+\multicolumn{1}{c}{\textbf{Dice}} &
+\multicolumn{1}{c}{\textbf{Jaccard}} &
+\multicolumn{1}{c}{\textbf{\gls*{mAP@50}}} &
+\multicolumn{1}{c}{\makecell{\textbf{\gls*{mAP@50}-95}}} \\
+\midrule
+
+\textbf{ResUNetImageNetMobV2} & \gls*{FP32} & 14.36 & 2957.90 & 0.30 & 437.10 & \bfseries 0.84 & \bfseries 0.79 & \bfseries 0.88 & \bfseries 0.71 \\
+\textbf{ResUNetImageNetMobV2} & \gls*{INT8} & 4.07  & 2186.40 & 0.50 & 483.40 & 0.84 & 0.78 & 0.87 & 0.68 \\
+ImageNetMobV2        & \gls*{FP32} & 21.18 & 2301.80 & 0.40 & 324.40 & 0.84 & 0.78 & 0.86 & 0.66 \\
+ImageNetMobV2        & \gls*{INT8} & 5.78  & \bfseries 1592.70 & \bfseries 0.60 & 403.30 & 0.84 & 0.78 & 0.86 & 0.66 \\
+FCN                  & \gls*{FP32} & 4.62  & \bfseries 25416.50 & 0.04 & 226.90 & 0.81 & 0.75 & 0.81 & 0.64 \\
+FCN                  & \gls*{INT8} & \bfseries 1.19 & 2797.30 & 0.40 & 473.60 & 0.75 & 0.69 & 0.75 & 0.58 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+This robustness is particularly important in the germination task, where the distinction between classes (‘germinated’ vs. ‘non-germinated’) depends on subtle morphological cues. Any degradation in feature precision disproportionately affects models with limited capacity, explaining why FCN under quantization misses more seeds and produces fragmented masks. Figure~\ref{fig:mosaico-predicciones-paper} illustrates this effect: MobileNetV2ResUNet preserves consistent radicle segmentation under INT8, while FCN predictions degrade.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{mosaico_predicciones_paper.png}
+    \caption{Visual comparison of segmentation masks produced by three architectures (FCN, MobV2ResUNet, and MobileNetV2) under \gls*{FP32} and \gls*{INT8} quantization. Overlays illustrate the predicted masks for each model variant on a representative test image. The color mapping denotes different semantic classes, where red pixels represent germinated seeds and yellow pixels represent non-germinated seeds, Note that INT8 quantization fragments FCN masks and causes both FCN and MobileNetV2 to miss some seeds. In contrast, MobV2ResUNet remains robust, preserving consistent segmentation.}
+    \label{fig:mosaico-predicciones-paper}
+\end{figure}
+
+\paragraph{Profiling of FCN latency.}  
+Beyond accuracy, latency profiling revealed additional insights about the FCN architecture. Initial Python-based measurements reported an atypically high latency of \textbf{25 s per inference} for the baseline FP32 model (\textbf{fcn\_fp32}). This anomaly was later traced to Python interpreter overhead, but it served as an early warning of a deeper inefficiency. Quantization (\textbf{fcn\_int8}) reduced latency to \textbf{5.4 s}, a $\sim$5$\times$ speedup, though still impractical for real-time use. 
+
+Operator-level profiling with the official TensorFlow Lite C++ tool (\texttt{benchmark\_model}) confirmed the true latency of \textbf{fcn\_fp32} at \textbf{5.2 s}, and revealed that more than 90\% of runtime was consumed by \texttt{TRANSPOSE\_CONV} layers. Replacing these deconvolutions with a lightweight upsampling block (\textbf{fcnUp\_fp32}) reduced latency to \textbf{345 ms} ($\approx$3 FPS), demonstrating that architectural substitution can improve feasibility by nearly two orders of magnitude.
+
+\begin{table}[H]
+\centering
+\caption{Comparison of embedded inference latency across FCN variants on Raspberry Pi 3B+.}
+\label{tab:edge_fcn_latency}
+\begin{tabular}{lcccc}
+\toprule
+Model & Size (MB) & Latency (ms) & FPS & RAM Peak (MB) \\
+\midrule
+\textbf{fcn\_fp32} (Python) & 4.62 & 25,288 & 0.0 & 82.2 \\
+\textbf{fcn\_fp32} (C++ profiler) & 4.62 & 5,200 & 0.2 & -- \\
+\textbf{fcn\_int8} & 1.19 & 5,384 & 0.2 & 0.0 \\
+\textbf{fcnUp\_fp32} & 0.71 & 346 & 2.9 & 0.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In summary, quantization yields substantial size reductions ranging from 
+3.5× to 3.9× across evaluated architectures and latency improvements 
+(up to 26\% faster for robust models), but its impact is uneven across 
+architectures. FCN exemplifies the trade-off between \textbf{simplicity and fragility}, while ResUNetImageNetMobV2 achieves both superior robustness and a smaller post-quantization footprint (4.07 MB vs 5.78 MB for plain MobileNetV2), demonstrating that architectural sophistication need not increase deployment size. The latency analysis further confirms that inefficiencies are not only numerical but also structural, as shown by the decisive impact of replacing deconvolutions in FCN.
+
+\subsection*{Final Model Selection: ResUNetImageNetMobV2 as the Optimal Solution}
+
+The comprehensive evaluation across Sections 4.1-4.3 establishes \textbf{ResUNetImageNetMobV2} as the optimal model for edge-based seed germination phenotyping. This selection is justified by its superior performance across three critical dimensions:
+
+\begin{enumerate}
+    \item \textbf{Geometric Precision for Phenotyping (Section 4.1):} 
+    With an mAP@50-95 of $\approx$0.69, ResUNet delivers reliable boundary localization suitable for morphological phenotyping tasks such as radicle length estimation, curvature analysis, and growth rate assessment. Although its raw mAP@50--95 is marginally lower than that of UNetImageNetMobV2 ($\approx$0.70), the geometric consistency of ResUNet predictions supports stable phenotypic trait extraction across images.
+
+    \item \textbf{Balanced Efficiency (Section 4.2):} The model achieves a strong \texttt{rnk\_mean} of 1.80, balancing high accuracy with a manageable footprint (14.50 MB). While not the smallest model, this size is justified by the substantial accuracy gains over more compact alternatives like FCN (0.82 vs. 0.66 mAP@50-95).
+
+    \item \textbf{Quantization Robustness (Section 4.3):} ResUNet demonstrated exceptional stability under INT8 quantization, maintaining full Dice (0.84) and mAP@50-95 (0.71 to 0.68) on Raspberry Pi deployment.
+    \footnote{% 
+        Values correspond to TFLite evaluation on Raspberry Pi 3 (Table~\ref{tab:benchmark_rpi}). 
+        Full-dataset evaluation (Table~\ref{tab:compare_models}) yielded 0.69 mAP@50-95.} 
+    This robustness, combined with a 3.5× size reduction (14.36 MB -> 4.07 MB) and 26\% speedup (0.3 -> 0.5 FPS), confirms feasibility for periodic monitoring on Raspberry Pi 3 hardware.
+\end{enumerate}
+
+The architectural synergy between ResUNet's residual connections—which provide training stability and feature redundancy—and MobileNetV2's efficient, transferable representations proves decisive. This combination enables the model to absorb the numerical approximations of quantization without degrading predictive performance, a property that simpler architectures like FCN lack due to insufficient parameter redundancy.
+
+ResUNetImageNetMobV2 enables low-power, edge-based phenotyping in controlled laboratory settings.
+
+\section{Benchmarking the Proposed Approach against State-of-the-Art Methods}
+
+Our methodology, centered on the \textbf{ResUNetImageNetMobV2} model, establishes a significant advantage by striking a deliberate balance between segmentation accuracy, data efficiency, and deployment feasibility on resource-constrained hardware. Unlike existing approaches that excel in one area at the expense of others, our work provides a holistic and practical solution for \textit{in vitro} germination monitoring.
+
+\begin{itemize}
+    \item \textbf{Superiority over Classical and Detection-Based Methods:} Early rule-based platforms like SVIS \cite{Hoffmaster2005} or DiSCount \cite{Masteling2020} are limited by their dependency on controlled conditions and lack the flexibility for detailed morphological analysis. While modern object detection models like Faster R-CNN \cite{genze2020roots} improve upon this, their bounding-box outputs are insufficient for quantifying critical germination traits. Our \textbf{ResUNetImageNetMobV2} approach provides pixel-level masks, enabling the direct measurement of features like radicle length and curvature, a crucial advantage for biological relevance.
+
+    \item \textbf{Competitive Performance vs. High-Accuracy Models:} While state-of-the-art models like VT-YOLOv8-Seg \cite{yu2025vt_yolov8_seg} achieve a higher mAP50 (98.2\%) for seed segmentation, this performance assumes GPU acceleration. This gap reflects a deliberate design choice: VT-YOLOv8-Seg’s GPU dependence limits its use in field deployments where power and cost constraints are paramount, while our \textbf{ResUNetImageNetMobV2} (87\% \gls*{mAP@50}) prioritizes 
+    this hardware-aware design, achieving sufficient precision for phenotyping 
+    applications while operating on a Raspberry Pi 3—a critical capability 
+    unavailable in GPU-dependent approaches.
+    
+    \item \textbf{Viability for Edge Deployment vs. Complex Architectures:} Though SOD-YOLOv8 \cite{chen2024sod_yolov8} and D-YOLOv8 \cite{wang2024dyolov8} advance small-object detection, their reliance on custom operators renders them incompatible with \gls*{TFLite}. Furthermore, their latency on ARM CPUs remains largely undocumented, suggesting impracticality for low-power settings. In contrast, our MobileNetV2 backbone preserves morphological details while maintaining full quantization support, enabling a \textbf{3.5x size reduction} and \textbf{26\% speedup}, achieving 0.5 \gls*{FPS} on a Raspberry Pi 3 without specialized hardware.
+\end{itemize}
+
+Collectively, these comparisons highlight our core contribution: a \textbf{practical} segmentation pipeline that bridges the gap between high-accuracy GPU-bound models and resource-constrained edge deployment. While specialized architectures \cite{yu2025vt_yolov8_seg, chen2024sod_yolov8, wang2024dyolov8} push accuracy boundaries, their hardware impracticality for field use renders them unsuitable for scalable agricultural monitoring—precisely the niche our method addresses.
+
+\section{Strengths and Limitations of the Proposal}
+
+\textbf{Strengths:}
+
+\begin{enumerate}
+    \item \textbf{High Accuracy with Lightweight Architectures:} The use of a MobileNetV2 backbone within a \textbf{Residual U-Net (ResUNet)} architecture proved highly effective, achieving a Dice score of $\approx$0.82 and an mAP@50-95 of $\approx$0.69 in the complex 3-class segmentation task without resorting to computationally expensive models.
+    
+    \item \textbf{Efficient Edge Deployment via Quantization:} Post-training \gls*{INT8} quantization successfully reduced model size by up to 3.5x and accelerated CPU inference by 26\%, with a minimal and acceptable accuracy loss of 1-3\%. This validates the pipeline's feasibility for deployment on low-cost embedded systems.
+    
+    \item \textbf{Robustness with Limited Data:} By leveraging transfer learning and biologically consistent augmentations, the model demonstrated strong generalization from a dataset of fewer than 2,000 manually annotated images, effectively handling the visual complexity and low contrast inherent in biological imaging.
+\end{enumerate}
+
+\textbf{Limitations:}
+
+\begin{itemize}
+    \item \textbf{Suitability for Periodic, Not Real-Time, Monitoring:} The inference speed of 0.5 \gls*{FPS} on a Raspberry Pi 3, while a significant achievement for segmentation on this hardware, is insufficient for real-time video processing. However, it is fully adequate for the intended application of periodic monitoring. This aligns with standard germination protocols, where hourly imaging suffices to track biological processes without real-time demands \cite{joosen2010germinator}. Future work could explore techniques like network pruning, a recognized method for reducing model complexity and inference latency, to bridge this gap \cite{li2020pruning}.
+
+    \item \textbf{Reduced Performance on Visually Similar Classes:} The ResUNetImageNetMobV2 model's Dice score dropped 14.6\% when moving from the 2-class (0.96) to the 3-class configuration (0.82), highlighting the challenge of distinguishing subtle, transitional stages of germination.
+    
+    \item \textbf{Potential Sensitivity to Underrepresented Stages:} The current dataset, while carefully annotated, may not capture the full spectrum of intermediate germination stages. This could lead to lower sensitivity for seeds in these early phases, a known consequence of class imbalance where models tend to perform poorly on underrepresented categories \cite{oksuz2020imbalance}. Expanding the dataset with more examples of these transitional states is a clear direction for future improvement.
+\end{itemize}

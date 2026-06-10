@@ -1,0 +1,325 @@
+\documentclass[12pt,fleqn,letterpaper, english]{scrbook}
+
+% ===================================================================
+% 1. ESSENTIAL PACKAGES
+% ===================================================================
+
+% --- Encoding & Language ---
+% With XeLaTeX, inputenc is not needed. UTF-8 is the default.
+% \usepackage[utf8]{inputenc} % No longer needed with XeLaTeX
+\usepackage[english]{babel}
+
+% --- Math & Symbols ---
+\usepackage{amstext,amsbsy,amsopn,amsmath,eucal,amsfonts,amssymb,amsthm}
+\usepackage{bm} % For bold math symbols with \bm{}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+% --- Fonts ---
+\usepackage{fontspec}
+
+% --- Graphics & Color ---
+\usepackage{graphicx} % Use graphicx instead of the obsolete epsfig
+\usepackage[svgnames]{xcolor}
+\usepackage{svg} % Added svgnames option for more color names if needed
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage{subcaption}
+\usepackage{scrhack}
+
+% --- Tables & Figures ---
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{threeparttable}
+\usepackage{caption}
+% \usepackage{subfig} % Removed: conflicts with scrhack; subcaption is already loaded
+\usepackage{lscape} % For landscape pages
+\usepackage{float}
+\usepackage{here} % Use with caution; standard [htbp] is preferred
+\usepackage{siunitx}
+\usepackage{makecell}
+
+% --- Bibliography ---
+\usepackage{natbib}
+\usepackage{breakcites} % Must be loaded before hyperref
+
+% --- General Tools ---
+\usepackage{setspace}
+\usepackage{enumitem}
+\usepackage{cancel}
+\usepackage{pdflscape}
+\usepackage{pdfpages} % To include PDF pages
+\usepackage{appendix}
+% \usepackage{listings}
+\usepackage{minted}
+\nolinenumbers
+% lineno writes \@LN@column to aux on every column build (65k+ times), causing xdvipdfmx overflow.
+% With line numbers disabled this hook is unnecessary.
+\RemoveFromHook{build/column/before}[lineno]
+
+% --- HYPERREF (Load last) ---
+\usepackage[pagebackref=true]{hyperref}
+
+
+% ===================================================================
+% 2. DOCUMENT GEOMETRY & PAGE LAYOUT (KOMA-Script Method)
+% ===================================================================
+
+\usepackage[
+  inner=37.125mm,
+  outer=33.4125mm,
+  top=37.125mm,
+  bottom=37.125mm,
+  headsep=24pt,
+  head=20pt, % Increased head height to avoid warnings from scrlayer-scrpage
+  footnotesep=24pt,
+  marginparwidth=50pt
+]{geometry}
+\raggedbottom
+
+% --- Headers and Footers with scrlayer-scrpage (KOMA-Script's fancyhdr) ---
+\usepackage{scrlayer-scrpage}
+\clearpairofpagestyles % Clear default styles
+\automark[section]{chapter} % Automatically create \leftmark and \rightmark
+
+% Define the header style for normal pages
+\ohead{\pagemark}         % Page number on the outer edge
+\ihead{\headmark}         % Chapter/Section title on the inner edge
+\cfoot{}                  % Clear the center foot
+
+% Use the defined style
+\pagestyle{scrheadings}
+
+% ===================================================================
+% 3. FONT SETUP
+% ===================================================================
+
+\setmainfont[
+  Path=Fonts/Ancizar/,
+  BoldFont={Ancizar-Serif-Bold.otf},
+  ItalicFont={Ancizar-Serif-Regular-Italic.otf},
+  BoldItalicFont={Ancizar-Serif-Bold-Italic.otf}
+]{Ancizar-Serif-Regular.otf}
+
+\setmonofont[
+  Path=Fonts/Noto Sans Mono/
+]{NotoSansMono-Regular.ttf}
+
+% For compatibility with old packages that may use \rm, \bf etc.
+\DeclareOldFontCommand{\rm}{\normalfont\rmfamily}{\mathrm}
+\DeclareOldFontCommand{\sf}{\normalfont\sffamily}{\mathsf}
+\DeclareOldFontCommand{\tt}{\normalfont\ttfamily}{\mathtt}
+\DeclareOldFontCommand{\bf}{\normalfont\bfseries}{\mathbf}
+\DeclareOldFontCommand{\it}{\normalfont\itshape}{\mathit}
+\DeclareOldFontCommand{\sl}{\normalfont\slshape}{\@nomath\sl}
+\DeclareOldFontCommand{\sc}{\normalfont\scshape}{\@nomath\sc}
+
+\renewcommand{\UrlFont}{\ttfamily\footnotesize}
+
+% ===================================================================
+% 4. CHAPTER & SECTION STYLING (KOMA-Script Method)
+% VERSION FINAL CORREGIDA
+% ===================================================================
+
+% --- A. Chapter Heading Style ---
+\setkomafont{chapterprefix}{\normalsize\rmfamily}
+\setkomafont{chapter}{\Large\rmfamily} % Afecta tanto al título del capítulo como al título "Contents" del índice
+
+% Se redefine el formato del número del capítulo para aplicar los estilos de fuente por separado
+\renewcommand*{\chapterformat}{\chapappifchapterprefix{\ }\Large\bfseries\thechapter}
+
+\renewcommand*{\chapterlinesformat}[3]{%
+  \Ifstr{#1}{chapter}{%
+    \begin{raggedleft}
+      \rule{\linewidth}{1pt}\par\nobreak % La línea de 1pt
+      \vspace*{2em}
+      #2% % El prefijo y número, ej: "Chapter 1"
+      #3\par\nobreak% % El título del capítulo
+    \end{raggedleft}
+  }{\@hangfrom{#2}{#3}}%
+}
+
+% --- B. Section & Subsection Heading Styles ---
+\RedeclareSectionCommand[
+  font=\normalfont\fontsize{20}{20}\bfseries,
+  indent=0pt,
+  beforeskip=2em,
+  afterskip=1em
+]{section}
+
+\RedeclareSectionCommand[
+  font=\normalfont\fontsize{17}{17}\bfseries,
+  indent=0pt,
+  beforeskip=2em,
+  afterskip=1em
+]{subsection}
+
+\RedeclareSectionCommand[
+  font=\normalfont\fontsize{14}{14}\bfseries,
+  indent=0pt,
+  beforeskip=1em,
+  afterskip=0.5em
+]{subsubsection}
+
+% --- C. Table of Contents Font Styles ---
+% 1. Definimos un comando simple para formatear el número
+\newcommand*{\sffamilynumber}[1]{{\sffamily #1}}
+
+% 2. Usamos ese comando en la configuración de la ToC
+\DeclareTOCStyleEntry[
+  entryformat=\sffamily,
+  entrynumberformat=\sffamilynumber % <-- Usamos el nuevo comando aquí
+]{tocline}{chapter}
+
+\DeclareTOCStyleEntry[
+  entryformat=\sffamily,
+  indent=1.5em,
+  numwidth=2.3em
+]{tocline}{section}
+
+\DeclareTOCStyleEntry[
+  entryformat=\sffamily,
+  indent=3.8em,
+  numwidth=3.2em
+]{tocline}{subsection}
+
+\DeclareTOCStyleEntry[
+  entryformat=\sffamily\small,
+  indent=7em,
+  numwidth=4.1em
+]{tocline}{subsubsection}
+
+% ===================================================================
+% 5. COLORS & CUSTOM COMMANDS
+% ===================================================================
+
+% --- UN Colors ---
+\definecolor{UN_primary}{RGB}{148,180,59}
+\definecolor{UN_secondary}{RGB}{166,28,49}
+\definecolor{UN_comp1}{RGB}{70,107,63}
+\definecolor{UN_comp2}{RGB}{118,35,47}
+\definecolor{UN_comp3}{RGB}{86,90,92}
+\definecolor{UN_comp4}{RGB}{177,178,176}
+
+% --- Inline & Block Code Styling ---
+\NewDocumentCommand{\quottable}{m}{\texttt{\bfseries\textcolor{UN_secondary}{#1}}}
+\NewDocumentCommand{\quot}{m}{\texttt{\fontsize{\footnotesize}{\footnotesize}\bfseries\textcolor{UN_secondary}{#1}}}
+
+\newminted[python]{python}{
+  mathescape=true,
+  xleftmargin=1cm,
+  fontsize=\scriptsize,
+  baselinestretch=1.2,
+  python3=true,
+  style=emacs
+}
+% Remove \fcolorbox border from minted environments
+\AtBeginEnvironment{minted}{\dontdofcolorbox}
+\def\dontdofcolorbox{\renewcommand\fcolorbox[4][]{##4}}
+
+% --- Other Custom Commands ---
+\NewDocumentCommand{\footcite}{mm}{\textit{#1}\footnote{\href{#2}{#2}}}
+
+
+% ===================================================================
+% 6. GLOBAL SETTINGS & TWEAKS
+% ===================================================================
+
+% --- Paragraph & Line Spacing ---
+\setlength{\parskip}{1em plus 1em minus 1em}
+\setlength{\parindent}{0em}
+\renewcommand{\baselinestretch}{1.3}
+\sloppy % Use \sloppy for better justification instead of aggressive penalties
+
+% --- Numbering and Counters ---
+\AtBeginDocument{
+  \renewcommand{\theequation}{\thechapter-\arabic{equation}}
+  \renewcommand{\thefigure}{\textbf{\thechapter-\arabic{figure}}}
+  \renewcommand{\thetable}{\textbf{\thechapter-\arabic{table}}}
+  \renewcommand{\thesubfigure}{\alph{subfigure}}
+}
+
+% --- Depth Settings ---
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{2}
+
+% --- Captions Setup ---
+\captionsetup{labelsep=none, font=small, format=plain}
+\DeclareCaptionLabelSeparator{none}{ }
+
+% --- Bibliography Back-References ---
+\renewcommand*{\backrefalt}[4]{\hspace*{\fill}\normalsize{%
+  \ifcase #1 (Not cited.)
+  \or (page~#2)
+  \else (pages~#2)
+  \fi
+}}
+
+% Patch lineno to not create per-line PDF destinations (overflows xdvipdfmx >65535 pages)
+\makeatletter
+\AtBeginDocument{%
+  \@ifundefined{@LN@hyper@anchor}{}{\let\@LN@hyper@anchor\@gobble}%
+  \@ifundefined{hyper@anchor@lineno}{}{\let\hyper@anchor@lineno\@gobble}%
+}
+\makeatother
+
+% --- Hyperref Link Colors ---
+\hypersetup{
+  colorlinks=true,
+  linkcolor=UN_comp1,
+  urlcolor=UN_comp1,
+  filecolor=magenta,
+  citecolor=UN_secondary,
+  pdftitle={An Embedded Deep Learning Approach for
+Seed Image Segmentation - Camilo Pelaez Garcia} % Corrected the title
+}
+
+% --- Glossaries & Acronyms ---
+\usepackage[acronym=true,
+  toc=true,
+  numberline=false,
+  nopostdot=true,
+  section=chapter,
+  nomain=true]{glossaries-extra}
+\setabbreviationstyle[acronym]{long-short}
+\renewcommand{\glsnamefont}[1]{\textsc{\normalfont\large\bfseries #1}}
+\glssetcategoryattribute{acronym}{hyperoutside}{false}
+
+% --- Custom Math Macros ---
+\providecommand{\mat}[1]{{\bm{#1}}}
+\providecommand{\ve}[1]{{\bm{#1}}}
+\providecommand{\promed}[1]{\ensuremath{\mathds{E}\left\lbrace#1\right\rbrace}}
+\providecommand{\norm}[1]{\ensuremath{\left\lVert#1\right\rVert}}
+\providecommand{\oper}[1]{{\operatorname{#1}}\!}
+\providecommand{\Real}{\displaystyle\mathbb{R}}
+\providecommand{\N}{\displaystyle\mathbb{N}}
+\providecommand{\abs}[1]{\ensuremath{\left\lvert#1\right\rvert}}
+\DeclareMathOperator{\en}{\displaystyle\negthinspace\in\negthinspace}
+\DeclareMathOperator{\igual}{\displaystyle\negthinspace=\negthinspace}
+\DeclareMathOperator{\x}{\displaystyle\negthinspace\times\negthinspace}
+\DeclareMathOperator{\tire}{\displaystyle\negthinspace--\negthinspace}
+\providecommand{\s}[1]{\negthickspace#1\negthickspace}
+\DeclareMathOperator*{\argmax}{argmax}
+
+% --- tcolorbox setup ---
+\usepackage{tcolorbox}
+\tcbuselibrary{many}
+\tcbset{
+  enhanced,
+  breakable,
+  attach boxed title to top left={
+    xshift=0.5cm,
+    yshift= -3.5mm,
+  },
+  top=4mm,
+  coltitle=black,
+  beforeafter skip=\baselineskip,
+}
+
+\newenvironment{mybox}[1]{%
+  \begin{tcolorbox}[title={#1}]%
+  }{
+  \end{tcolorbox}
+}
