@@ -22,7 +22,7 @@ This optical configuration was mounted inside one of six custom germination incu
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\textwidth]{diagram_prototype_germination_ia.png}
+    \includegraphics[width=\textwidth]{Cap2/Figures/diagram_prototype_germination_ia.png}
     \caption{Schematic of the germination monitoring incubator. The Raspberry Pi communicates with the system, while a Pi Camera v2, positioned perpendicular to the Petri dish, captures strictly top-down images of the seeds with zero tilt angle. An electromagnet and environmental controls (humidity, temperature, magnetic field) are integrated inside the incubator.}
     \label{fig:diagram_prototype_germination}
 \end{figure}
@@ -39,7 +39,7 @@ Manual annotations were performed using the Roboflow platform \cite{roboflow}, g
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.8\textwidth]{semantic_mask_three_classes_paper.png}
+    \includegraphics[width=0.8\textwidth]{Cap2/Figures/semantic_mask_three_classes_paper.png}
     \caption{Example of semantic ground-truth masks used for the three-class annotation scheme. Background pixels are shown in black, non-germinated seeds in green, and germinated seeds in red.}
     \label{fig:semantic_mask_three_classes_paper}
 \end{figure}
@@ -50,7 +50,7 @@ The dataset exhibits a severe class imbalance, as illustrated in Figure \ref{fig
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.8\textwidth]{pixel_distribution_per_class.png}
+    \includegraphics[width=0.8\textwidth]{Cap2/Figures/pixel_distribution_per_class.png}
     \caption{Pixel distribution per class in the Seed Segmentation Dataset. The severe class imbalance is evident, with background pixels comprising 95.56\% of the dataset, while seed classes (germinated and non-germinated) represent only 4.43\% of the total pixels.}
     \label{fig:pixel_distribution}
 \end{figure}
@@ -70,7 +70,7 @@ The image processing pipeline included archival at the native resolution of $328
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.8\textwidth]{mosaico_transformations_paper.png}
+    \includegraphics[width=0.8\textwidth]{Cap2/Figures/mosaico_transformations_paper.png}
     \caption{Examples of original images (left) and their corresponding augmented versions (right) generated during training, illustrating the effects of rotation, scaling, exposure variation, and additive noise.}
     \label{fig:data_augmentation_examples}
 \end{figure}
@@ -368,7 +368,7 @@ Here, $\varepsilon$ is again used as a smoothing factor.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.8\textwidth]{ven_diagram.jpg}
+    \includegraphics[width=0.8\textwidth]{Cap2/Figures/ven_diagram.jpg}
     \caption{Visual representation of segmentation metrics using Venn diagrams. (a) Dice coefficient: measures twice the intersection over the sum of both sets ($2\times|A\cap B|/(|A|+|B|)$). (b) Jaccard Index (IoU): measures the intersection over the union ($|A\cap B|/|A\cup B|$). The green circle $A$ represents the ground truth, the red circle $B$ represents the prediction, and the overlapping region corresponds to correctly segmented pixels.}
     \label{fig:diagram_jaccard_index}
 \end{figure}

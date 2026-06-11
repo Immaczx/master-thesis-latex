@@ -124,7 +124,7 @@ For a phenotyping application where sub-pixel accuracy in radicle measurements i
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.9\textwidth]{comparacion_metricas_vertical.pdf}
+\includegraphics[width=0.9\textwidth]{Cap4/Figures/comparacion_metricas_vertical.pdf}
 \caption{2-class \textit{vs.}\ 3-class segmentation: binary task (top) \textit{vs.}\ fine-grained multiclass (bottom). Only ResUNet-ImageNet-MobV2 retains mAP$_{50\text{-}95}>0.86$, while scratch or skip-free models drop below 0.60, exposing the challenge of thin, low-contrast radicle boundaries.}
 \label{fig:metrics}
 \end{figure}
@@ -271,7 +271,7 @@ This robustness is particularly important in the germination task, where the dis
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\textwidth]{mosaico_predicciones_paper.png}
+    \includegraphics[width=\textwidth]{Cap4/Figures/mosaico_predicciones_paper.png}
     \caption{Visual comparison of segmentation masks produced by three architectures (FCN, MobV2ResUNet, and MobileNetV2) under \gls*{FP32} and \gls*{INT8} quantization. Overlays illustrate the predicted masks for each model variant on a representative test image. The color mapping denotes different semantic classes, where red pixels represent germinated seeds and yellow pixels represent non-germinated seeds, Note that INT8 quantization fragments FCN masks and causes both FCN and MobileNetV2 to miss some seeds. In contrast, MobV2ResUNet remains robust, preserving consistent segmentation.}
     \label{fig:mosaico-predicciones-paper}
 \end{figure}
