@@ -19,3 +19,4 @@
 *.xdy
 *.synctex.gz
 *.pdf
+!Tesis.pdf
